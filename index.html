@@ -1,0 +1,1508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night Heist 3D — Level 1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  #wrap { position: relative; width: min(100vw, 150vh); height: min(100vh, 66.667vw); background: #000; }
+  canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gl"></canvas>
+  <canvas id="hud"></canvas>
+</div>
+<script>
+'use strict';
+
+// ============================================================
+//  Setup
+// ============================================================
+const TILE = 32, COLS = 30, ROWS = 20, W = COLS * TILE, H = ROWS * TILE;
+const U = 1 / TILE;                         // game pixels -> 3D units (1 tile = 1 unit)
+const WALL_H = 2.6, EYE = 1.5;
+const glc = document.getElementById('gl'), hudc = document.getElementById('hud');
+const SCALE = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+glc.width = hudc.width = W * SCALE;
+glc.height = hudc.height = H * SCALE;
+const ctx = hudc.getContext('2d');
+const gl = glc.getContext('webgl', { antialias: true, alpha: false }) ||
+           glc.getContext('experimental-webgl', { antialias: true, alpha: false });
+
+const PLAYER_SPEED = 150, TURN_SPEED = 2.5, PH = 9;   // px/s, rad/s, half-size in px
+const ZH = 10;
+const Z_PATROL = 42, Z_CHASE = 88, Z_HP = 4;
+const BULLET_SPEED = 560, SHOT_COOLDOWN = 0.28;
+const ROB_TIME = 1.4, ROB_RANGE = 46;
+const VIEW_RANGE = 215, VIEW_CONE = 1.75;
+const SHOT_NOISE = 360;
+
+const TITLE_FONT = '"Impact","Haettenschweiler","Arial Narrow Bold","Arial Black",sans-serif';
+const UI_FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif';
+
+// ============================================================
+//  Maps  (30 x 20 tiles, 1 tile = 1 metre-ish)
+//  # wall   . floor   E exit door   U stairs up   V stairs down
+//  K counter  T table  C couch  t TV  b bookshelf  B bed  P plant
+//  d desk  W wardrobe  A bathtub   1-4 things to rob
+// ============================================================
+const GROUND = [
+  '##############################',
+  '#KK1KK...#..........#....#UU##',
+  '#........#..........#....#UU##',
+  '#........#...TTT....#........#',
+  '#............TTT.............#',
+  '#.....TT.#..........#........#',
+  '#.....TT.#..........#.bbbb...#',
+  '#........#..........#........#',
+  '####..########..##########.###',
+  '#............................#',
+  '#............................#',
+  '######.#######..#######.######',
+  '#........#P.........#........#',
+  '#.CCC....#..........#........#',
+  '#........#..........#........#',
+  '#.....P..#..........#..d2d...#',
+  '#.tt.....#..........#........#',
+  '#........#..........#........#',
+  '#........#..........#........#',
+  '##############EE##############',
+];
+
+const UPSTAIRS = [
+  '##############################',
+  '#BBB.....#AAA.....KK#....#VV##',
+  '#BBB.....#..........#....#VV##',
+  '#........#..........#........#',
+  '#.....3..#..........#........#',
+  '#........#..........#........#',
+  '#WW......#..........#.bb.....#',
+  '#........#..........#........#',
+  '###.##########..########..####',
+  '#............................#',
+  '#............................#',
+  '#####.##########.#######.#####',
+  '#........#.........#.........#',
+  '#..BB....#.........#.........#',
+  '#..BB....#...ddd...#......4..#',
+  '#........#.........#.........#',
+  '#......P.#.........#.bbb.....#',
+  '#........#.........#.........#',
+  '#........#.........#.........#',
+  '##############################',
+];
+
+const HOUSE = { c0: 6, c1: 23, r0: 2, r1: 11 };
+const TREES = [[3,3],[2,8],[4,13],[26,4],[27,9],[25,14],[9,15],[21,16],[3,17],[26,17],[10,13],[19,13]];
+
+function buildOutsideGrid() {
+  const g = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < COLS; c++)
+      row.push(r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1 ? 'F' : '.');
+    g.push(row);
+  }
+  for (let r = HOUSE.r0; r <= HOUSE.r1; r++)
+    for (let c = HOUSE.c0; c <= HOUSE.c1; c++) g[r][c] = 'H';
+  g[11][14] = 'D'; g[11][15] = 'D';
+  for (let r = 12; r <= 18; r++) { g[r][14] = 'p'; g[r][15] = 'p'; }
+  for (const [c, r] of TREES) g[r][c] = 'Y';
+  return g;
+}
+const toGrid = rows => rows.map(s => {
+  if (s.length !== COLS) throw new Error('Bad map row: ' + s);
+  return s.split('');
+});
+
+const areas = {
+  outside: { id: 'outside', name: 'FRONT YARD',   grid: buildOutsideGrid(), zombies: [], decals: [], corpses: [] },
+  f1:      { id: 'f1',      name: 'GROUND FLOOR', grid: toGrid(GROUND),     zombies: [], decals: [], corpses: [] },
+  f2:      { id: 'f2',      name: 'UPSTAIRS',     grid: toGrid(UPSTAIRS),   zombies: [], decals: [], corpses: [] },
+};
+
+const SOLID  = new Set(['#','K','T','C','t','b','B','P','d','W','A','1','2','3','4','H','F','Y']);
+const OPAQUE = new Set(['#','b','W','H','Y']);          // tall things: block sight and bullets
+const LOOT_NAMES = { 1: 'CASH JAR', 2: 'LAPTOP', 3: 'JEWELRY', 4: 'SAFE' };
+
+// ============================================================
+//  Helpers
+// ============================================================
+const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+function mulberry(seed) {
+  return function () {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function angDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+const colorCache = {};
+function C(hex) {
+  let c = colorCache[hex];
+  if (!c) {
+    const n = parseInt(hex.slice(1), 16);
+    c = colorCache[hex] = [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+  }
+  return c;
+}
+function rr(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function circle(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); }
+function label(g, str, x, y, size, color, align = 'center', font = UI_FONT, weight = 'bold') {
+  g.font = `${weight} ${size}px ${font}`;
+  g.textAlign = align; g.textBaseline = 'middle';
+  g.fillStyle = color; g.fillText(str, x, y);
+}
+
+function tileAt(area, c, r) {
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return '#';
+  return area.grid[r][c];
+}
+function solidAt(area, c, r) {
+  const t = tileAt(area, c, r);
+  if (t === 'D') return door.open < 1;
+  return SOLID.has(t);
+}
+function opaqueAt(area, c, r) {
+  const t = tileAt(area, c, r);
+  if (t === 'D') return door.open < 1;
+  return OPAQUE.has(t);
+}
+function boxHits(area, x, y, half) {
+  const c0 = Math.floor((x - half) / TILE), c1 = Math.floor((x + half - 0.001) / TILE);
+  const r0 = Math.floor((y - half) / TILE), r1 = Math.floor((y + half - 0.001) / TILE);
+  for (let r = r0; r <= r1; r++)
+    for (let c = c0; c <= c1; c++)
+      if (solidAt(area, c, r)) return true;
+  return false;
+}
+function moveBody(area, b, dx, dy, half) {
+  if (dx && !boxHits(area, b.x + dx, b.y, half)) b.x += dx;
+  if (dy && !boxHits(area, b.x, b.y + dy, half)) b.y += dy;
+}
+function lineOfSight(area, x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 6);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if (opaqueAt(area, Math.floor((x0 + (x1 - x0) * t) / TILE), Math.floor((y0 + (y1 - y0) * t) / TILE)))
+      return false;
+  }
+  return true;
+}
+// Flood-fill distances from a target tile, used by zombies to path around walls.
+function distField(area, tc, tr) {
+  const d = new Int16Array(COLS * ROWS).fill(-1);
+  const q = [tc, tr];
+  d[tr * COLS + tc] = 0;
+  for (let i = 0; i < q.length; i += 2) {
+    const c = q[i], r = q[i + 1], v = d[r * COLS + c];
+    for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nc = c + dc, nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+      if (d[nr * COLS + nc] >= 0) continue;
+      const t = area.grid[nr][nc];
+      if (SOLID.has(t) || t === 'U' || t === 'V' || t === 'E' || t === 'D') continue;
+      d[nr * COLS + nc] = v + 1;
+      q.push(nc, nr);
+    }
+  }
+  return d;
+}
+
+// ============================================================
+//  Sound (tiny synth, no files)
+// ============================================================
+let AC = null, master = null;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 0.6; master.connect(AC.destination);
+  } catch (e) { AC = null; }
+}
+function tone(f, dur, type = 'sine', vol = 0.1, to = null, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol, freq) {
+  if (!AC) return;
+  const n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = AC.createBufferSource(), flt = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = buf; flt.type = 'lowpass'; flt.frequency.value = freq; g.gain.value = vol;
+  src.connect(flt); flt.connect(g); g.connect(master); src.start();
+}
+const sfx = {
+  shot()  { noise(0.13, 0.3, 2200); tone(190, 0.09, 'square', 0.07, 55); },
+  hit()   { noise(0.08, 0.18, 700); },
+  kill()  { tone(160, 0.45, 'sawtooth', 0.1, 40); noise(0.25, 0.15, 400); },
+  alert() { tone(150, 0.4, 'sawtooth', 0.08, 85); },
+  groan() { tone(rand(70, 100), 0.6, 'sawtooth', 0.03, 55); },
+  hurt()  { tone(240, 0.25, 'square', 0.12, 70); },
+  loot()  { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'triangle', 0.13, null, i * 0.07)); },
+  door()  { tone(110, 0.45, 'sawtooth', 0.05, 230); },
+  step()  { tone(300, 0.12, 'triangle', 0.05, 180); tone(240, 0.12, 'triangle', 0.05, 140, 0.12); },
+  die()   { tone(300, 0.9, 'sawtooth', 0.12, 40); },
+  win()   { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, null, i * 0.12)); },
+};
+
+// ============================================================
+//  Game state
+// ============================================================
+let state = 'title';             // title | play | dead | won
+let cur = 'outside';
+let player, door, loots, lootCount, bullets, particles, floaters, trans, hint, shake;
+let time = 0, winT = 0, deadT = 0;
+const keys = {};
+
+function makeZombie(c, r, patrol) {
+  return {
+    x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, hp: Z_HP, ang: Math.PI, lookBase: Math.PI,
+    state: 'patrol', patrol, pi: 0, wait: 0, lost: 0, field: null, fieldT: 0, fieldKey: '',
+    alertT: 0, confusedT: 0, hurtT: 0, dead: false, phase: rand(6), groanT: rand(2, 6), moving: false,
+  };
+}
+
+function reset() {
+  cur = 'outside';
+  player = {
+    x: 15 * TILE, y: 17.6 * TILE, ang: -Math.PI / 2, turnV: 0, fx: 0, fy: -1,
+    hp: 3, inv: 0, hurt: 0, cool: 0.4, flash: 0, recoil: 0, walk: 0, moving: false, kx: 0, ky: 0,
+  };
+  door = { open: 0, opening: false };
+  areas.outside.zombies = [];
+  areas.f1.zombies = [
+    makeZombie(22, 9, [[3, 9], [15, 9], [15, 5], [11, 2], [18, 6], [15, 9], [26, 10]]),
+  ];
+  areas.f2.zombies = [
+    makeZombie(5, 9, [[2, 10], [27, 9], [14, 10]]),
+    makeZombie(24, 16, [[22, 13], [27, 17], [22, 17], [27, 12]]),
+  ];
+  for (const k in areas) { areas[k].decals = []; areas[k].corpses = []; }
+  loots = [];
+  for (const id of ['f1', 'f2']) {
+    const g = areas[id].grid;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+      if ('1234'.includes(g[r][c]))
+        loots.push({ id: +g[r][c], area: id, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, progress: 0, stolen: false });
+  }
+  loots.sort((a, b) => a.id - b.id);
+  lootCount = 0;
+  bullets = []; particles = []; floaters = [];
+  trans = null; hint = null; shake = 0;
+}
+
+function say(text, secs = 4) { hint = { text, t: secs }; }
+function goTo(area, x, y, ang, onDone) { trans = { t: 0, to: area, x, y, ang, swapped: false, onDone }; }
+
+function burst(x, y, h, n, hex, s0, s1, size0, size1, life0, life1) {
+  const col = C(hex);
+  for (let i = 0; i < n; i++) {
+    const a = rand(Math.PI * 2), s = rand(s0, s1), life = rand(life0, life1);
+    particles.push({ x, y, h, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vh: rand(-0.5, 2.6), life, max: life1, col, size: rand(size0, size1) });
+  }
+}
+
+// ============================================================
+//  Update
+// ============================================================
+function update(dt) {
+  time += dt;
+  if (state === 'title') return;
+  updateParticles(dt);
+  if (state === 'won') { winT += dt; return; }
+  if (state === 'dead') { deadT += dt; return; }
+
+  if (hint) { hint.t -= dt; if (hint.t <= 0) hint = null; }
+  shake = Math.max(0, shake - dt * 3);
+  if (door.opening) {
+    door.open = Math.min(1, door.open + dt / 0.5);
+    if (door.open >= 1) door.opening = false;
+  }
+
+  if (trans) {
+    trans.t += dt / 0.32;
+    if (trans.t >= 1 && !trans.swapped) {
+      trans.swapped = true;
+      for (const z of areas[cur].zombies) if (!z.dead && z.state === 'chase') { z.state = 'patrol'; z.wait = 1; z.lookBase = z.ang; }
+      cur = trans.to;
+      player.x = trans.x; player.y = trans.y; player.ang = trans.ang; player.turnV = 0;
+      player.fx = Math.cos(player.ang); player.fy = Math.sin(player.ang);
+      player.kx = player.ky = 0;
+      bullets = [];
+    }
+    if (trans.t >= 2) { const cb = trans.onDone; trans = null; if (cb) cb(); }
+    return;
+  }
+
+  updatePlayer(dt);
+  if (trans || state !== 'play') return;
+  updateRobbing(dt);
+  const area = areas[cur];
+  for (const z of area.zombies) updateZombie(area, z, dt);
+  separateZombies(area);
+  updateBullets(area, dt);
+  for (const f of floaters) f.t += dt;
+  floaters = floaters.filter(f => f.t < 2);
+}
+
+function updatePlayer(dt) {
+  const area = areas[cur];
+  const turn = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  const fwd = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
+  player.turnV += (turn * TURN_SPEED - player.turnV) * Math.min(1, dt * 14);
+  player.ang += player.turnV * dt;
+  player.fx = Math.cos(player.ang); player.fy = Math.sin(player.ang);
+  player.moving = fwd !== 0;
+  const sp = fwd > 0 ? PLAYER_SPEED : fwd < 0 ? -PLAYER_SPEED * 0.6 : 0;
+  if (player.moving) player.walk += dt * (fwd > 0 ? 11 : 7);
+  let dx = player.fx * sp * dt, dy = player.fy * sp * dt;
+
+  player.inv = Math.max(0, player.inv - dt);
+  player.hurt = Math.max(0, player.hurt - dt);
+  player.cool = Math.max(0, player.cool - dt);
+  player.flash = Math.max(0, player.flash - dt);
+  player.recoil = Math.max(0, player.recoil - dt * 7);
+
+  // knockback from zombie hits
+  dx += player.kx * dt; dy += player.ky * dt;
+  const damp = Math.pow(0.0015, dt);
+  player.kx *= damp; player.ky *= damp;
+
+  // walk into the closed front door to open it
+  if (cur === 'outside' && door.open === 0 && !door.opening && fwd > 0) {
+    const c = Math.floor((player.x + player.fx * (PH + 7)) / TILE), r = Math.floor((player.y + player.fy * (PH + 7)) / TILE);
+    if (tileAt(area, c, r) === 'D') { door.opening = true; sfx.door(); }
+  }
+
+  moveBody(area, player, dx, dy, PH);
+
+  // shoot
+  if (keys.Space && player.cool <= 0) {
+    player.cool = SHOT_COOLDOWN; player.flash = 0.07; player.recoil = 1;
+    bullets.push({
+      x: player.x + player.fx * 15, y: player.y + player.fy * 15,
+      vx: player.fx * BULLET_SPEED, vy: player.fy * BULLET_SPEED, life: 1.2,
+    });
+    sfx.shot(); shake = Math.max(shake, 0.25);
+    for (const z of area.zombies)
+      if (!z.dead && Math.hypot(z.x - player.x, z.y - player.y) < SHOT_NOISE) alertZombie(z);
+  }
+
+  // doors and stairs
+  const t = tileAt(area, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
+  if (cur === 'outside' && t === 'D') {
+    goTo('f1', 15 * TILE, 18.4 * TILE, -Math.PI / 2, () => {
+      if (lootCount === 0) say('Sneak past the zombies or shoot them. Stand next to glowing things to rob them.', 7);
+    });
+  } else if (t === 'E') {
+    const done = lootCount >= 4;
+    goTo('outside', 15 * TILE, 12.8 * TILE, Math.PI / 2, () => {
+      if (done) { state = 'won'; winT = 0; sfx.win(); }
+      else {
+        const n = 4 - lootCount;
+        say(`You still have ${n} robber${n === 1 ? 'y' : 'ies'} to do. Get back in there!`, 5);
+      }
+    });
+  } else if (t === 'U') {
+    sfx.step(); goTo('f2', 27 * TILE, 3.6 * TILE, Math.PI / 2);
+  } else if (t === 'V') {
+    sfx.step(); goTo('f1', 27 * TILE, 3.6 * TILE, Math.PI / 2);
+  }
+}
+
+function updateRobbing(dt) {
+  let target = null, best = ROB_RANGE;
+  for (const L of loots) {
+    if (L.stolen || L.area !== cur) continue;
+    const d = Math.hypot(L.x - player.x, L.y - player.y);
+    if (d < best) { best = d; target = L; }
+  }
+  for (const L of loots) {
+    if (L.stolen) continue;
+    if (L === target) {
+      L.progress += dt / ROB_TIME;
+      if (L.progress >= 1) {
+        L.stolen = true; lootCount++;
+        sfx.loot();
+        floaters.push({ text: `${LOOT_NAMES[L.id]} STOLEN!  ${lootCount}/4`, t: 0 });
+        burst(L.x, L.y, 1.1, 26, '#ffd84a', 20, 110, 0.03, 0.07, 0.4, 1.0);
+        if (lootCount >= 4) say('All 4 robberies done — get out through the front door!', 9999);
+      }
+    } else L.progress = Math.max(0, L.progress - dt * 2);
+  }
+}
+
+function alertZombie(z) {
+  if (z.dead) return;
+  z.lost = 0;
+  if (z.state === 'chase') return;
+  z.state = 'chase'; z.alertT = 1; z.confusedT = 0; z.fieldT = 0;
+  sfx.alert();
+}
+
+function zombieSees(area, z, dx, dy, dist) {
+  if (dist < 50) return lineOfSight(area, z.x, z.y, player.x, player.y);
+  if (z.state === 'chase') return dist < 320 && lineOfSight(area, z.x, z.y, player.x, player.y);
+  if (dist > VIEW_RANGE) return false;
+  if (Math.abs(angDiff(Math.atan2(dy, dx), z.ang)) > VIEW_CONE / 2) return false;
+  return lineOfSight(area, z.x, z.y, player.x, player.y);
+}
+
+function updateZombie(area, z, dt) {
+  if (z.dead) return;
+  z.phase += dt;
+  z.moving = false;
+  z.hurtT = Math.max(0, z.hurtT - dt);
+  z.alertT = Math.max(0, z.alertT - dt);
+  z.confusedT = Math.max(0, z.confusedT - dt);
+  z.groanT -= dt;
+  if (z.groanT <= 0) { z.groanT = rand(4, 9); sfx.groan(); }
+
+  const dx = player.x - z.x, dy = player.y - z.y, dist = Math.hypot(dx, dy);
+  const sees = zombieSees(area, z, dx, dy, dist);
+  if (z.state === 'patrol') { if (sees) alertZombie(z); }
+  else if (sees) z.lost = 0;
+  else {
+    z.lost += dt;
+    if (z.lost > 4) { z.state = 'patrol'; z.wait = 2; z.lookBase = z.ang; z.confusedT = 2; }
+  }
+
+  // bite
+  if (dist < 21 && player.inv <= 0) {
+    player.hp--; player.inv = 1.3; player.hurt = 0.6;
+    const l = dist || 1;
+    player.kx = dx / l * 420; player.ky = dy / l * 420;
+    shake = 1; sfx.hurt();
+    if (player.hp <= 0) { state = 'dead'; deadT = 0; sfx.die(); return; }
+  }
+
+  // choose where to go
+  let tc, tr, speed;
+  if (z.state === 'chase') {
+    tc = Math.floor(player.x / TILE); tr = Math.floor(player.y / TILE); speed = Z_CHASE;
+  } else {
+    if (z.wait > 0) {
+      z.wait -= dt;
+      z.ang = z.lookBase + Math.sin(z.phase * 1.7) * 0.9;
+      return;
+    }
+    [tc, tr] = z.patrol[z.pi]; speed = Z_PATROL;
+  }
+
+  z.fieldT -= dt;
+  const key = tc + ',' + tr;
+  if (!z.field || z.fieldT <= 0 || z.fieldKey !== key) {
+    z.field = distField(area, tc, tr); z.fieldT = 0.3; z.fieldKey = key;
+  }
+  const zc = Math.floor(z.x / TILE), zr = Math.floor(z.y / TILE);
+  const here = z.field[zr * COLS + zc];
+  let gx = z.x, gy = z.y;
+  if (z.state === 'chase' && (here < 0 || here <= 1)) { gx = player.x; gy = player.y; }
+  else if (here === 0) { gx = (tc + 0.5) * TILE; gy = (tr + 0.5) * TILE; }
+  else if (here > 0) {
+    let bd = here, bc = zc, br = zr;
+    for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nc = zc + dc, nr = zr + dr;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+      const v = z.field[nr * COLS + nc];
+      if (v >= 0 && v < bd) { bd = v; bc = nc; br = nr; }
+    }
+    gx = (bc + 0.5) * TILE; gy = (br + 0.5) * TILE;
+  }
+
+  const mx = gx - z.x, my = gy - z.y, ml = Math.hypot(mx, my);
+  if (z.state === 'patrol' && here === 0 && ml < 5) {
+    z.pi = (z.pi + 1) % z.patrol.length; z.wait = 1.4; z.lookBase = z.ang;
+    return;
+  }
+  if (ml > 0.5) {
+    const step = Math.min(ml, speed * dt);
+    moveBody(area, z, mx / ml * step, my / ml * step, ZH);
+    z.ang += angDiff(Math.atan2(my, mx), z.ang) * Math.min(1, dt * 7);
+    z.moving = true;
+  }
+}
+
+function separateZombies(area) {
+  const zs = area.zombies.filter(z => !z.dead);
+  for (let i = 0; i < zs.length; i++) for (let j = i + 1; j < zs.length; j++) {
+    const a = zs[i], b = zs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 22) {
+      const p = (22 - d) / 2;
+      moveBody(area, a, -dx / d * p, -dy / d * p, ZH);
+      moveBody(area, b, dx / d * p, dy / d * p, ZH);
+    }
+  }
+}
+
+function updateBullets(area, dt) {
+  for (const b of bullets) {
+    const steps = Math.ceil(BULLET_SPEED * dt / 8);
+    for (let i = 0; i < steps && !b.dead; i++) {
+      b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      if (b.x < 0 || b.y < 0 || b.x >= W || b.y >= H || opaqueAt(area, Math.floor(b.x / TILE), Math.floor(b.y / TILE))) {
+        b.dead = true;
+        burst(b.x - b.vx * 0.004, b.y - b.vy * 0.004, 1.3, 7, '#ffe9a8', 10, 70, 0.02, 0.045, 0.1, 0.35);
+        break;
+      }
+      for (const z of area.zombies) {
+        if (z.dead || Math.hypot(z.x - b.x, z.y - b.y) > 14) continue;
+        b.dead = true;
+        z.hp--; z.hurtT = 0.14;
+        const l = Math.hypot(b.vx, b.vy);
+        moveBody(area, z, b.vx / l * 7, b.vy / l * 7, ZH);
+        alertZombie(z);
+        burst(b.x, b.y, 1.25, 10, '#6fb548', 20, 90, 0.03, 0.07, 0.25, 0.6);
+        if (z.hp <= 0) {
+          z.dead = true; sfx.kill(); shake = Math.max(shake, 0.5);
+          area.corpses.push({ x: z.x, y: z.y, ang: z.ang + Math.PI });
+          for (let k = 0; k < 7; k++)
+            area.decals.push({ x: z.x + rand(-16, 16), y: z.y + rand(-16, 16), r: rand(5, 12), col: C(k % 2 ? '#35591f' : '#2a4619') });
+          burst(z.x, z.y, 1.0, 30, '#5d9c3c', 20, 130, 0.04, 0.1, 0.3, 0.9);
+        } else sfx.hit();
+        break;
+      }
+    }
+    b.life -= dt;
+  }
+  bullets = bullets.filter(b => !b.dead && b.life > 0);
+}
+
+function updateParticles(dt) {
+  for (const p of particles) {
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.h += p.vh * dt; p.vh -= 7 * dt;
+    if (p.h < 0.02) { p.h = 0.02; p.vh = 0; p.vx *= 0.5; p.vy *= 0.5; }
+    p.life -= dt;
+  }
+  particles = particles.filter(p => p.life > 0);
+}
+
+// ============================================================
+//  3D: geometry batches
+//  Every vertex = position(3) + normal(3) + colour(3) + material(1)
+//  Materials: 0 plain, 1 wood floor, 2 checker tile, 3 inside wall, 4 grass,
+//             5 stone, 6 roof, 7 siding, 9 glowing (unlit), 10 held gun
+// ============================================================
+class Batch {
+  constructor(n) { this.a = new Float32Array(n * 10); this.n = 0; }
+  reset() { this.n = 0; }
+  v(p, nx, ny, nz, c, m) {
+    let i = this.n * 10;
+    if (i + 10 > this.a.length) { const b = new Float32Array(this.a.length * 2); b.set(this.a); this.a = b; }
+    const a = this.a;
+    a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2];
+    a[i + 3] = nx; a[i + 4] = ny; a[i + 5] = nz;
+    a[i + 6] = c[0]; a[i + 7] = c[1]; a[i + 8] = c[2]; a[i + 9] = m;
+    this.n++;
+  }
+  tri(p0, p1, p2, c, m = 0) {
+    const ux = p1[0] - p0[0], uy = p1[1] - p0[1], uz = p1[2] - p0[2];
+    const vx = p2[0] - p0[0], vy = p2[1] - p0[1], vz = p2[2] - p0[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    this.v(p0, nx, ny, nz, c, m); this.v(p1, nx, ny, nz, c, m); this.v(p2, nx, ny, nz, c, m);
+  }
+  quad(p0, p1, p2, p3, c, m = 0) { this.tri(p0, p1, p2, c, m); this.tri(p0, p2, p3, c, m); }
+  // Box between two corners. T = {x,y,z,c,s} optionally moves and spins it (local +x = forward).
+  box(x0, y0, z0, x1, y1, z1, c, m = 0, T = null) {
+    const P = T
+      ? (x, y, z) => [T.x + x * T.c - z * T.s, T.y + y, T.z + x * T.s + z * T.c]
+      : (x, y, z) => [x, y, z];
+    const a = P(x0, y0, z0), b = P(x1, y0, z0), d = P(x1, y0, z1), e = P(x0, y0, z1);
+    const f = P(x0, y1, z0), g = P(x1, y1, z0), h = P(x1, y1, z1), i = P(x0, y1, z1);
+    this.quad(f, g, h, i, c, m);   // top
+    this.quad(a, b, d, e, c, m);   // bottom
+    this.quad(a, b, g, f, c, m);   // -z
+    this.quad(e, d, h, i, c, m);   // +z
+    this.quad(a, e, i, f, c, m);   // -x
+    this.quad(b, d, h, g, c, m);   // +x
+  }
+}
+const TF = (x, y, z, ang) => ({ x, y, z, c: Math.cos(ang), s: Math.sin(ang) });
+
+const same = (G, c, r, t) => r >= 0 && r < ROWS && c >= 0 && c < COLS && G[r][c] === t;
+const notWall = (G, c, r) => r >= 0 && r < ROWS && c >= 0 && c < COLS && G[r][c] !== '#';
+
+function furniture(B, G, c, r, t) {
+  const sameAs = (dc, dr, ...ts) => ts.some(x => same(G, c + dc, r + dr, x));
+  if (t === 'K' || t === '1') {
+    B.box(c, 0, r + 0.04, c + 1, 0.86, r + 0.96, C('#7d8189'));
+    B.box(c, 0.86, r, c + 1, 0.92, r + 1, C('#c9cdd6'));
+    if (t === 'K' && c % 2 === 1) {
+      B.box(c + 0.14, 0.92, r + 0.3, c + 0.42, 0.935, r + 0.7, C('#26282e'));
+      B.box(c + 0.58, 0.92, r + 0.3, c + 0.86, 0.935, r + 0.7, C('#26282e'));
+    }
+  } else if (t === 'T') {
+    const l = sameAs(-1, 0, 'T') ? 0 : 0.06, rt = sameAs(1, 0, 'T') ? 0 : 0.06, tp = sameAs(0, -1, 'T') ? 0 : 0.06, b = sameAs(0, 1, 'T') ? 0 : 0.06;
+    B.box(c + l, 0.72, r + tp, c + 1 - rt, 0.8, r + 1 - b, C('#8f6238'));
+    B.box(c + 0.42, 0, r + 0.42, c + 0.58, 0.72, r + 0.58, C('#5a3a1f'));
+  } else if (t === 'C') {
+    const l = sameAs(-1, 0, 'C') ? 0 : 0.04, rt = sameAs(1, 0, 'C') ? 0 : 0.04;
+    B.box(c + l, 0, r + 0.2, c + 1 - rt, 0.45, r + 0.94, C('#93404c'));
+    B.box(c + l, 0, r + 0.02, c + 1 - rt, 0.95, r + 0.24, C('#6e2832'));
+    if (l) B.box(c + 0.04, 0, r + 0.02, c + 0.18, 0.65, r + 0.94, C('#6e2832'));
+    if (rt) B.box(c + 0.82, 0, r + 0.02, c + 0.96, 0.65, r + 0.94, C('#6e2832'));
+  } else if (t === 't') {
+    const l = sameAs(-1, 0, 't') ? 0 : 0.06, rt = sameAs(1, 0, 't') ? 0 : 0.06;
+    B.box(c + l, 0, r + 0.3, c + 1 - rt, 0.5, r + 0.8, C('#1d1d24'));
+    B.box(c + l * 2, 0.55, r + 0.5, c + 1 - rt * 2, 1.15, r + 0.56, C('#0d0d12'));
+    B.box(c + l * 2 + 0.03, 0.59, r + 0.49, c + 1 - rt * 2 - 0.03, 1.11, r + 0.5, C('#1c3a52'), 9);
+  } else if (t === 'b') {
+    B.box(c, 0, r + 0.22, c + 1, 1.9, r + 0.78, C('#4b3019'));
+    const cols = ['#b5483d', '#3f7fa6', '#d1a640', '#5a9a5d', '#8d5aa8', '#c97b3a'];
+    for (let s = 0; s < 4; s++) for (let i = 0; i < 6; i++) {
+      const col = C(cols[(i + s * 2 + c) % 6]), x = c + 0.06 + i * 0.15, y = 0.14 + s * 0.44, h = 0.3 + ((i * 7 + s * 3) % 4) * 0.02;
+      B.box(x, y, r + 0.19, x + 0.12, y + h, r + 0.22, col);
+      B.box(x, y, r + 0.78, x + 0.12, y + h, r + 0.81, col);
+    }
+  } else if (t === 'B') {
+    const l = sameAs(-1, 0, 'B') ? 0 : 0.04, rt = sameAs(1, 0, 'B') ? 0 : 0.04;
+    const top = !sameAs(0, -1, 'B'), bot = !sameAs(0, 1, 'B');
+    B.box(c + l, 0, r + (top ? 0.1 : 0), c + 1 - rt, 0.32, r + 1 - (bot ? 0.04 : 0), C('#463121'));
+    B.box(c + l + 0.03, 0.32, r + (top ? 0.12 : 0), c + 1 - rt - 0.03, 0.5, r + 1 - (bot ? 0.07 : 0), C(top ? '#dcdae6' : '#4a6aa3'));
+    if (top) {
+      B.box(c + l, 0, r + 0.02, c + 1 - rt, 0.95, r + 0.1, C('#463121'));
+      B.box(c + 0.16, 0.5, r + 0.2, c + 0.84, 0.6, r + 0.62, C('#ffffff'));
+    }
+  } else if (t === 'P') {
+    B.box(c + 0.33, 0, r + 0.33, c + 0.67, 0.38, r + 0.67, C('#7d4f33'));
+    B.box(-0.28, 0.38, -0.28, 0.28, 0.75, 0.28, C('#2e7b3e'), 0, TF(c + 0.5, 0, r + 0.5, 0));
+    B.box(-0.22, 0.7, -0.22, 0.22, 1.0, 0.22, C('#48a35a'), 0, TF(c + 0.5, 0, r + 0.5, 0.6));
+    B.box(-0.13, 0.95, -0.13, 0.13, 1.18, 0.13, C('#2e7b3e'), 0, TF(c + 0.5, 0, r + 0.5, 1.2));
+  } else if (t === 'd' || t === '2') {
+    const l = sameAs(-1, 0, 'd', '2') ? 0 : 0.02, rt = sameAs(1, 0, 'd', '2') ? 0 : 0.02;
+    B.box(c + l, 0.72, r + 0.1, c + 1 - rt, 0.8, r + 0.9, C('#7d5532'));
+    B.box(c + l, 0.25, r + 0.82, c + 1 - rt, 0.72, r + 0.88, C('#5f3f24'));
+    if (l) B.box(c + 0.04, 0, r + 0.12, c + 0.1, 0.72, r + 0.88, C('#5f3f24'));
+    if (rt) B.box(c + 0.9, 0, r + 0.12, c + 0.96, 0.72, r + 0.88, C('#5f3f24'));
+    if (t === 'd') B.box(c + 0.32, 0.8, r + 0.3, c + 0.62, 0.81, r + 0.7, C('#e9e4d2'));
+  } else if (t === 'W') {
+    const l = sameAs(-1, 0, 'W') ? 0 : 0.03, rt = sameAs(1, 0, 'W') ? 0 : 0.03;
+    B.box(c + l, 0, r + 0.08, c + 1 - rt, 2.0, r + 0.92, C('#573a22'));
+    B.box(c + 0.78, 0.95, r + 0.92, c + 0.84, 1.07, r + 0.95, C('#d6b25e'));
+    B.box(c + 0.985, 0.05, r + 0.92, c + 1.0, 1.95, r + 0.93, C('#2a1a0d'));
+  } else if (t === 'A') {
+    const l = sameAs(-1, 0, 'A') ? 0 : 0.05, rt = sameAs(1, 0, 'A') ? 0 : 0.05;
+    B.box(c + l, 0, r + 0.1, c + 1 - rt, 0.55, r + 0.9, C('#e4ecf0'));
+    B.box(c + (l ? 0.13 : 0), 0.55, r + 0.18, c + 1 - (rt ? 0.13 : 0), 0.56, r + 0.82, C('#9fd3e2'));
+  } else if (t === '3') {
+    B.box(c + 0.08, 0, r + 0.08, c + 0.92, 0.9, r + 0.92, C('#4e3520'));
+    B.box(c + 0.05, 0.9, r + 0.05, c + 0.95, 0.94, r + 0.95, C('#6b4a2c'));
+    for (const y of [0.25, 0.55]) {
+      B.box(c + 0.4, y, r + 0.92, c + 0.6, y + 0.04, r + 0.94, C('#d6b25e'));
+      B.box(c + 0.4, y, r + 0.06, c + 0.6, y + 0.04, r + 0.08, C('#d6b25e'));
+    }
+  } else if (t === '4') {
+    B.box(c + 0.1, 0, r + 0.1, c + 0.9, 1.0, r + 0.9, C('#3f4551'));
+  }
+}
+
+// a window stuck on a wall. plane 'z': the wall is at z = at, running along x from a0 to a1.
+function wallWindow(B, plane, at, dir, a0, a1, y0, y1, glass) {
+  const frame = C('#d7cfba'), t1 = 0.04 * dir, t2 = 0.06 * dir, t3 = 0.075 * dir, mid = (a0 + a1) / 2, my = (y0 + y1) / 2;
+  const bx = (p0, q0, p1, q1, d0, d1, col, m) => {
+    const lo = Math.min(at + d0, at + d1), hi = Math.max(at + d0, at + d1);
+    if (plane === 'z') B.box(p0, q0, lo, p1, q1, hi, col, m);
+    else B.box(lo, q0, p0, hi, q1, p1, col, m);
+  };
+  bx(a0 - 0.08, y0 - 0.08, a1 + 0.08, y1 + 0.08, 0, t1, frame, 0);
+  bx(a0, y0, a1, y1, t1, t2, glass, 9);
+  bx(mid - 0.03, y0, mid + 0.03, y1, t2, t3, frame, 0);
+  bx(a0, my - 0.03, a1, my + 0.03, t2, t3, frame, 0);
+}
+
+function buildInterior(area) {
+  const B = new Batch(40000), G = area.grid, f1 = area.id === 'f1';
+  const wallCol = C(f1 ? '#b3a184' : '#8fa5a8');
+  // floors
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = G[r][c];
+    if (t === '#' || t === 'V') continue;
+    const tiled = f1 ? (c >= 1 && c <= 8 && r >= 1 && r <= 7) : (c >= 10 && c <= 19 && r >= 1 && r <= 7);
+    const col = t === 'E' ? C('#77736b') : tiled ? C(f1 ? '#d2ccbc' : '#b9d6dc') : C('#8f6338');
+    B.quad([c, 0, r], [c + 1, 0, r], [c + 1, 0, r + 1], [c, 0, r + 1], col, t === 'E' ? 5 : tiled ? 2 : 1);
+  }
+  // ceiling
+  B.quad([0, WALL_H, 0], [COLS, WALL_H, 0], [COLS, WALL_H, ROWS], [0, WALL_H, ROWS], C('#57525f'), 0);
+  // rugs
+  const rugs = f1
+    ? [[11.6, 13.4, 6.8, 3.9, '#7a2c35', '#c9a24c'], [1.5, 9.25, 27, 1.5, '#2f4d6b', '#b9c7d6'], [1.6, 14.3, 4.6, 1.5, '#3d6650', '#c9d6b9'], [12.2, 2.3, 4.6, 3.4, '#5a4a7a', '#c5b9e0']]
+    : [[1.5, 9.25, 27, 1.5, '#6b2f3f', '#d6b9bf'], [4.6, 2.3, 3.6, 4, '#3d5a7a', '#b9cde0'], [11.4, 15.6, 5.2, 2.4, '#4a6a4a', '#c9d6b9'], [21.4, 3.6, 5.2, 2.0, '#7a5a2c', '#e0cfa0']];
+  for (const [c, r, w, h, col, edge] of rugs) {
+    B.box(c, 0, r, c + w, 0.012, r + h, C(edge));
+    B.box(c + 0.14, 0.012, r + 0.14, c + w - 0.14, 0.02, r + h - 0.14, C(col));
+  }
+  // walls (only the faces you can actually see)
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (G[r][c] !== '#') continue;
+    const low = (cc, rr2) => G[rr2][cc] === 'V' ? -2.8 : 0;
+    if (notWall(G, c + 1, r)) { const y = low(c + 1, r); B.quad([c + 1, y, r], [c + 1, y, r + 1], [c + 1, WALL_H, r + 1], [c + 1, WALL_H, r], wallCol, 3); }
+    if (notWall(G, c - 1, r)) { const y = low(c - 1, r); B.quad([c, y, r], [c, y, r + 1], [c, WALL_H, r + 1], [c, WALL_H, r], wallCol, 3); }
+    if (notWall(G, c, r + 1)) { const y = low(c, r + 1); B.quad([c, y, r + 1], [c + 1, y, r + 1], [c + 1, WALL_H, r + 1], [c, WALL_H, r + 1], wallCol, 3); }
+    if (notWall(G, c, r - 1)) { const y = low(c, r - 1); B.quad([c, y, r], [c + 1, y, r], [c + 1, WALL_H, r], [c, WALL_H, r], wallCol, 3); }
+  }
+  // door frames: a beam over every doorway
+  const run = (c, r, dc, dr) => { let n = 0, x = c + dc, y = r + dr; while (notWall(G, x, y)) { n++; x += dc; y += dr; } return n; };
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = G[r][c];
+    if (t === '#' || t === 'U' || t === 'V') continue;
+    const hrun = 1 + run(c, r, -1, 0) + run(c, r, 1, 0), vrun = 1 + run(c, r, 0, -1) + run(c, r, 0, 1);
+    if ((hrun <= 2 && vrun >= 3) || (vrun === 1 && hrun >= 3))
+      B.box(c, 2.1, r, c + 1, WALL_H, r + 1, wallCol, 3);
+  }
+  // stairs, exit, furniture
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = G[r][c];
+    if ((t === 'U' || t === 'V') && !same(G, c - 1, r, t) && !same(G, c, r - 1, t)) {
+      for (let i = 0; i < 8; i++) {
+        const z1 = r + 2 - i * 0.25, z0 = z1 - 0.25, col = C(i % 2 ? '#8a6a45' : '#9c7a52');
+        if (t === 'U') B.box(c, 0, z0, c + 2, (i + 1) * WALL_H / 8, z1, col);
+        else B.box(c, -2.9, z0, c + 2, -(i + 1) * WALL_H / 8, z1, col);
+      }
+      if (t === 'U') B.quad([c, WALL_H - 0.01, r], [c + 2, WALL_H - 0.01, r], [c + 2, WALL_H - 0.01, r + 2], [c, WALL_H - 0.01, r + 2], C('#000000'), 9);
+    }
+    if (t === 'E') {
+      B.quad([c, 0, ROWS], [c + 1, 0, ROWS], [c + 1, 2.1, ROWS], [c, 2.1, ROWS], C('#0b1226'), 9);
+      if (!same(G, c - 1, r, 'E')) B.box(c, 0, r + 0.05, c + 0.06, 2.1, r + 0.98, C('#5b3920'));
+      if (!same(G, c + 1, r, 'E')) B.box(c + 0.94, 0, r + 0.05, c + 1, 2.1, r + 0.98, C('#5b3920'));
+    }
+    furniture(B, G, c, r, t);
+  }
+  // moonlit windows on the outer walls
+  const wins = f1
+    ? [[4, 0], [13, 0], [16, 0], [23, 0], [0, 4], [0, 14], [29, 5], [29, 15], [4, 19], [5, 19], [24, 19], [25, 19]]
+    : [[4, 0], [14, 0], [15, 0], [23, 0], [0, 4], [0, 15], [29, 5], [29, 15], [4, 19], [13, 19], [14, 19], [24, 19]];
+  const glass = C('#35507c');
+  for (const [c, r] of wins) {
+    if (r === 0) wallWindow(B, 'z', 1, 1, c + 0.1, c + 0.9, 1.05, 2.0, glass);
+    else if (r === ROWS - 1) wallWindow(B, 'z', ROWS - 1, -1, c + 0.1, c + 0.9, 1.05, 2.0, glass);
+    else if (c === 0) wallWindow(B, 'x', 1, 1, r + 0.1, r + 0.9, 1.05, 2.0, glass);
+    else wallWindow(B, 'x', COLS - 1, -1, r + 0.1, r + 0.9, 1.05, 2.0, glass);
+  }
+  return B;
+}
+
+const MOON_DIR = (() => { const v = [-0.45, 0.62, 0.64], l = Math.hypot(...v); return v.map(x => x / l); })();
+
+function buildOutside() {
+  const B = new Batch(60000), G = areas.outside.grid, rnd = mulberry(5);
+  // ground and path
+  B.quad([-60, 0, -60], [90, 0, -60], [90, 0, 80], [-60, 0, 80], C('#2c5c3a'), 4);
+  B.quad([14, 0.012, 12], [16, 0.012, 12], [16, 0.012, 19.4], [14, 0.012, 19.4], C('#8f8b82'), 5);
+  // fence
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (G[r][c] !== 'F') continue;
+    const gate = r === ROWS - 1 && (c === 14 || c === 15);
+    const wood = C(gate ? '#b08c60' : '#8a6b49'), rail = C('#6f553a');
+    if (r === 0 || r === ROWS - 1) {
+      B.box(c, 0.32, r + 0.47, c + 1, 0.4, r + 0.53, rail); B.box(c, 0.74, r + 0.47, c + 1, 0.82, r + 0.53, rail);
+      for (let i = 0; i < 4; i++) B.box(c + 0.05 + i * 0.25, 0, r + 0.44, c + 0.2 + i * 0.25, 1.0 + (i % 2) * 0.04, r + 0.56, wood);
+    } else {
+      B.box(c + 0.47, 0.32, r, c + 0.53, 0.4, r + 1, rail); B.box(c + 0.47, 0.74, r, c + 0.53, 0.82, r + 1, rail);
+      for (let i = 0; i < 4; i++) B.box(c + 0.44, 0, r + 0.05 + i * 0.25, c + 0.56, 1.0 + (i % 2) * 0.04, r + 0.2 + i * 0.25, wood);
+    }
+  }
+  // trees
+  for (const [c, r] of TREES) {
+    const x = c + 0.5, z = r + 0.5, a = c * 0.7;
+    B.box(x - 0.13, 0, z - 0.13, x + 0.13, 2.0, z + 0.13, C('#4a3524'));
+    B.box(-0.95, 1.9, -0.95, 0.95, 3.0, 0.95, C('#1b4a30'), 0, TF(x, 0, z, a));
+    B.box(-0.7, 2.8, -0.7, 0.7, 3.8, 0.7, C('#24613d'), 0, TF(x, 0, z, a + 0.5));
+    B.box(-0.42, 3.6, -0.42, 0.42, 4.4, 0.42, C('#2f7a4c'), 0, TF(x, 0, z, a + 1.0));
+  }
+  // ---- the house: two storeys with a hole for the front door
+  const x0 = HOUSE.c0, x1 = HOUSE.c1 + 1, z0 = HOUSE.r0, z1 = HOUSE.r1 + 1, top = 5.2, ridge = 7.7, zm = (z0 + z1) / 2;
+  const siding = C('#8b8474'), trim = C('#d7cfba');
+  B.box(x0, 0, z0, 14, top, z1, siding, 7);
+  B.box(16, 0, z0, x1, top, z1, siding, 7);
+  B.box(14, 2.2, z0, 16, top, z1, siding, 7);
+  B.box(14, 0, 11.0, 16, 2.2, 11.03, C('#120c08'));                 // dark hallway behind the doors
+  B.quad([14, 0.011, 11], [16, 0.011, 11], [16, 0.011, 12], [14, 0.011, 12], C('#8f6338'), 1);
+  B.box(x0 - 0.02, 2.55, z0 - 0.02, x1 + 0.02, 2.7, z1 + 0.02, C('#6d6759'));   // band between the floors
+  // roof
+  const ov = 0.45, ey = top - 0.12, roof = C('#6a3436');
+  B.quad([x0 - ov, ey, z1 + ov], [x1 + ov, ey, z1 + ov], [x1 + ov, ridge, zm], [x0 - ov, ridge, zm], roof, 6);
+  B.quad([x0 - ov, ey, z0 - ov], [x1 + ov, ey, z0 - ov], [x1 + ov, ridge, zm], [x0 - ov, ridge, zm], roof, 6);
+  B.tri([x0, top, z0], [x0, top, z1], [x0, ridge - 0.1, zm], siding, 7);
+  B.tri([x1, top, z0], [x1, top, z1], [x1, ridge - 0.1, zm], siding, 7);
+  B.box(20, 5.6, 5.2, 21, 8.4, 6.2, C('#4a3f40'));
+  B.box(19.9, 8.4, 5.1, 21.1, 8.6, 6.3, C('#6a5c5d'));
+  // windows on every side
+  const dark = C('#141c30'), green = C('#2c5a34');
+  const xs = [7.4, 10.8, 17.8, 21.2];
+  xs.forEach((x, i) => {
+    wallWindow(B, 'z', z1, 1, x, x + 1.4, 3.45, 4.55, i === 1 ? green : dark);
+    wallWindow(B, 'z', z1, 1, x, x + 1.4, 0.9, 2.0, dark);
+    wallWindow(B, 'z', z0, -1, x, x + 1.4, 3.45, 4.55, dark);
+    wallWindow(B, 'z', z0, -1, x, x + 1.4, 0.9, 2.0, dark);
+  });
+  for (const z of [3.6, 8.2]) for (const [y0, y1] of [[0.9, 2.0], [3.45, 4.55]]) {
+    wallWindow(B, 'x', x0, -1, z, z + 1.4, y0, y1, dark);
+    wallWindow(B, 'x', x1, 1, z, z + 1.4, y0, y1, dark);
+  }
+  // door frame, step and porch lamp
+  B.box(13.84, 0, z1, 14, 2.36, z1 + 0.06, trim); B.box(16, 0, z1, 16.16, 2.36, z1 + 0.06, trim);
+  B.box(13.84, 2.2, z1, 16.16, 2.36, z1 + 0.06, trim);
+  B.box(13.5, 0, z1, 16.5, 0.07, z1 + 0.6, C('#7c776c'));
+  B.box(14.9, 2.5, z1, 15.1, 2.56, z1 + 0.16, C('#2b2b2b'));
+  B.box(14.92, 2.56, z1 + 0.02, 15.08, 2.76, z1 + 0.14, C('#ffd98a'), 9);
+  // moon and stars
+  const m = MOON_DIR.map(v => v * 120);
+  B.box(m[0] + 15 - 4, m[1] - 4, m[2] + 10 - 4, m[0] + 15 + 4, m[1] + 4, m[2] + 10 + 4, C('#eef0dc'), 9, null);
+  for (let i = 0; i < 140; i++) {
+    const a = rnd() * Math.PI * 2, e = 0.12 + rnd() * 1.3, d = 130, s = 0.25 + rnd() * 0.35;
+    const x = 15 + Math.cos(a) * Math.cos(e) * d, y = Math.sin(e) * d, z = 10 + Math.sin(a) * Math.cos(e) * d;
+    B.box(x - s, y - s, z - s, x + s, y + s, z + s, C(rnd() > 0.8 ? '#ffe9c4' : '#dfe6ff'), 9);
+  }
+  return B;
+}
+
+// ============================================================
+//  3D: WebGL plumbing
+// ============================================================
+const VS = `
+attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol; attribute float aMat;
+uniform mat4 uVP;
+varying vec3 vPos; varying vec3 vNor; varying vec3 vCol; varying float vMat;
+void main() { vPos = aPos; vNor = aNor; vCol = aCol; vMat = aMat; gl_Position = uVP * vec4(aPos, 1.0); }`;
+
+const FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec3 vPos; varying vec3 vNor; varying vec3 vCol; varying float vMat;
+uniform vec3 uEye; uniform vec3 uDir;
+uniform float uAmbient; uniform float uTorch; uniform float uAlpha;
+uniform vec3 uFog; uniform float uFogD;
+uniform vec3 uSunDir; uniform vec3 uSunCol;
+uniform vec4 uLP[4]; uniform vec3 uLC[4];
+
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+void main() {
+  vec3 base = vCol;
+  if (vMat > 8.5 && vMat < 9.5) { gl_FragColor = vec4(base, uAlpha); return; }
+  if (vMat < 0.5) {
+  } else if (vMat < 1.5) {                       // wooden floorboards
+    float row = floor(vPos.z * 5.0);
+    float px = vPos.x * 0.7 + hash(vec2(row, 3.0)) * 9.0;
+    base *= 0.78 + 0.36 * hash(vec2(row, floor(px)));
+    base *= 0.92 + 0.08 * noise(vec2(vPos.x * 16.0, vPos.z * 2.0 + row));
+    float seam = max(step(0.93, fract(vPos.z * 5.0)), step(0.985, fract(px)));
+    base *= 1.0 - 0.45 * seam;
+  } else if (vMat < 2.5) {                       // checker tiles
+    vec2 t = vPos.xz * 2.0;
+    base *= mix(0.6, 1.0, mod(floor(t.x) + floor(t.y), 2.0));
+    vec2 g = fract(t);
+    base *= 1.0 - 0.25 * max(step(0.96, g.x), step(0.96, g.y));
+  } else if (vMat < 3.5) {                       // inside walls: stripes, rail, skirting
+    base *= 0.95 + 0.05 * step(0.5, fract((vPos.x + vPos.z) * 3.0));
+    if (vPos.y < 0.16) base *= 0.42;
+    else if (vPos.y < 0.95) base *= 0.8;
+    else if (vPos.y < 1.02) base *= 0.6;
+  } else if (vMat < 4.5) {                       // grass
+    base *= 0.7 + 0.5 * noise(vPos.xz * 2.5) * noise(vPos.xz * 9.0 + 4.0) + 0.25 * hash(floor(vPos.xz * 24.0));
+  } else if (vMat < 5.5) {                       // paving stones
+    float row = floor(vPos.z * 2.0);
+    vec2 t = vec2(vPos.x * 2.0 + 0.5 * mod(row, 2.0), vPos.z * 2.0);
+    base *= 0.8 + 0.3 * hash(floor(t));
+    vec2 g = fract(t);
+    base *= 1.0 - 0.45 * max(step(0.92, g.x), step(0.92, g.y));
+  } else if (vMat < 6.5) {                       // roof shingles
+    float row = floor(vPos.y * 4.0);
+    float px = vPos.x * 1.6 + 0.5 * mod(row, 2.0);
+    base *= 0.82 + 0.25 * hash(vec2(row, floor(px)));
+    base *= 1.0 - 0.3 * max(step(0.88, fract(vPos.y * 4.0)), step(0.94, fract(px)));
+  } else if (vMat < 7.5) {                       // wooden siding
+    base *= 1.0 - 0.22 * step(0.88, fract(vPos.y * 4.5));
+  }
+  vec3 N = normalize(vNor);
+  vec3 V = uEye - vPos;
+  float d = length(V);
+  vec3 L = V / max(d, 0.0001);
+  if (dot(N, L) < 0.0) N = -N;
+  vec3 light;
+  if (vMat > 9.5) {
+    light = vec3(0.32 + uAmbient * 0.6 + 0.4 * max(N.y, 0.0));
+  } else {
+    float diff = max(dot(N, L), 0.0);
+    float spot = smoothstep(0.76, 0.94, dot(-L, uDir));
+    float att = 1.0 / (1.0 + 0.045 * d * d);
+    light = vec3(uAmbient) * (0.8 + 0.2 * N.y) + uSunCol * max(dot(N, uSunDir), 0.0);
+    light += vec3(1.0, 0.94, 0.8) * uTorch * att * diff * (0.2 + 0.95 * spot);
+  }
+  for (int i = 0; i < 4; i++) {
+    vec3 lv = uLP[i].xyz - vPos;
+    float ld = length(lv);
+    float a = max(0.0, 1.0 - ld / max(uLP[i].w, 0.001));
+    light += uLC[i] * a * a * (0.45 + 0.55 * max(dot(N, lv / max(ld, 0.001)), 0.0));
+  }
+  vec3 col = base * light;
+  float f = clamp(d / uFogD, 0.0, 1.0);
+  col = mix(col, uFog, f * f);
+  gl_FragColor = vec4(col, uAlpha);
+}`;
+
+let prog = null, loc = null, dynBuf = null, glError = null;
+function initGL() {
+  if (!gl) { glError = 'This browser has 3D graphics (WebGL) turned off.'; return; }
+  const sh = (type, src) => {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  loc = {};
+  for (const a of ['aPos', 'aNor', 'aCol', 'aMat']) { loc[a] = gl.getAttribLocation(prog, a); gl.enableVertexAttribArray(loc[a]); }
+  for (const u of ['uVP', 'uEye', 'uDir', 'uAmbient', 'uTorch', 'uAlpha', 'uFog', 'uFogD', 'uSunDir', 'uSunCol'])
+    loc[u] = gl.getUniformLocation(prog, u);
+  loc.uLP = gl.getUniformLocation(prog, 'uLP[0]'); loc.uLC = gl.getUniformLocation(prog, 'uLC[0]');
+  dynBuf = gl.createBuffer();
+  gl.enable(gl.DEPTH_TEST);
+  gl.viewport(0, 0, glc.width, glc.height);
+  const upload = batch => {
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, batch.a.subarray(0, batch.n * 10), gl.STATIC_DRAW);
+    return { b, n: batch.n };
+  };
+  areas.outside.mesh = upload(buildOutside());
+  areas.f1.mesh = upload(buildInterior(areas.f1));
+  areas.f2.mesh = upload(buildInterior(areas.f2));
+}
+function point() {
+  gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 40, 0);
+  gl.vertexAttribPointer(loc.aNor, 3, gl.FLOAT, false, 40, 12);
+  gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, 40, 24);
+  gl.vertexAttribPointer(loc.aMat, 1, gl.FLOAT, false, 40, 36);
+}
+function drawMesh(m) { gl.bindBuffer(gl.ARRAY_BUFFER, m.b); point(); gl.drawArrays(gl.TRIANGLES, 0, m.n); }
+function drawBatch(batch) {
+  if (!batch.n) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, batch.a.subarray(0, batch.n * 10), gl.DYNAMIC_DRAW);
+  point(); gl.drawArrays(gl.TRIANGLES, 0, batch.n);
+}
+
+function perspective(fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+  return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0];
+}
+function lookAt(e, t) {
+  let fx = t[0] - e[0], fy = t[1] - e[1], fz = t[2] - e[2];
+  const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+  let sx = -fz, sz = fx; const sl = Math.hypot(sx, sz) || 1; sx /= sl; sz /= sl;
+  const ux = -sz * fy, uy = sz * fx - sx * fz, uz = sx * fy;
+  return {
+    m: [sx, ux, -fx, 0, 0, uy, -fy, 0, sz, uz, -fz, 0,
+        -(sx * e[0] + sz * e[2]), -(ux * e[0] + uy * e[1] + uz * e[2]), fx * e[0] + fy * e[1] + fz * e[2], 1],
+    dir: [fx, fy, fz],
+  };
+}
+function matMul(a, b) {
+  const o = new Float32Array(16);
+  for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+    o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  return o;
+}
+const PROJ = perspective(68 * Math.PI / 180, W / H, 0.04, 400);
+let VP = new Float32Array(16);
+// where a 3D point lands on the HUD canvas (null if it is behind the camera)
+function project(x, y, z) {
+  const w = VP[3] * x + VP[7] * y + VP[11] * z + VP[15];
+  if (w < 0.1) return null;
+  const px = (VP[0] * x + VP[4] * y + VP[8] * z + VP[12]) / w, py = (VP[1] * x + VP[5] * y + VP[9] * z + VP[13]) / w;
+  return [(px * 0.5 + 0.5) * W, (1 - (py * 0.5 + 0.5)) * H, w];
+}
+
+// ============================================================
+//  3D: things that move
+// ============================================================
+const dyn = new Batch(12000), fx = new Batch(1500), gun = new Batch(800);
+const WHITE = [1, 1, 1];
+
+function addZombie(z) {
+  const T = TF(z.x * U, 0, z.y * U, z.ang + Math.sin(z.phase * (z.state === 'chase' ? 9 : 4.5)) * 0.1);
+  const hit = z.hurtT > 0, k = hex => hit ? WHITE : C(hex), m = hit ? 9 : 0;
+  const sw = z.moving ? Math.sin(z.phase * (z.state === 'chase' ? 10 : 5)) * 0.13 : 0;
+  const bob = Math.sin(z.phase * 3) * 0.02;
+  dyn.box(-0.09 + sw, 0, -0.21, 0.09 + sw, 0.78, -0.04, k('#3a334a'), m, T);
+  dyn.box(-0.09 - sw, 0, 0.04, 0.09 - sw, 0.78, 0.21, k('#3a334a'), m, T);
+  dyn.box(-0.13, 0.78, -0.25, 0.13, 1.38, 0.25, k('#4d4560'), m, T);
+  dyn.box(-0.02, 1.12 + bob, -0.37, 0.55, 1.27 + bob, -0.25, k('#86a868'), m, T);
+  dyn.box(-0.02, 1.12 - bob, 0.25, 0.55, 1.27 - bob, 0.37, k('#86a868'), m, T);
+  dyn.box(-0.14, 1.4, -0.16, 0.16, 1.74, 0.16, k('#93b572'), m, T);
+  dyn.box(-0.15, 1.68, -0.17, 0.1, 1.78, 0.17, k('#3b4a2a'), m, T);
+  const chase = z.state === 'chase';
+  dyn.box(0.16, 1.57, -0.11, 0.175, 1.64, -0.04, C(chase ? '#ff2a20' : '#141414'), chase ? 9 : 0, T);
+  dyn.box(0.16, 1.57, 0.04, 0.175, 1.64, 0.11, C(chase ? '#ff2a20' : '#141414'), chase ? 9 : 0, T);
+  dyn.box(0.16, 1.45, -0.08, 0.172, 1.5, 0.08, C('#2a1414'), 0, T);
+}
+
+function addLoot(L) {
+  const x = L.x * U, z = L.y * U;
+  if (L.id === 4) {
+    for (let i = 0; i < 4; i++) {
+      const T = TF(x, 0, z, i * Math.PI / 2);
+      if (L.stolen) { dyn.box(0.4, 0.1, -0.32, 0.41, 0.9, 0.32, C('#06070a'), 0, T); continue; }
+      dyn.box(0.4, 0.1, -0.32, 0.42, 0.9, 0.32, C('#59606e'), 0, T);
+      dyn.box(0.42, 0.46, -0.08, 0.45, 0.62, 0.08, C('#d5dae4'), 0, T);
+      dyn.box(0.42, 0.3, -0.15, 0.44, 0.36, 0.15, C('#e3bf63'), 0, T);
+    }
+  }
+  if (L.stolen) return;
+  if (L.id === 1) {
+    dyn.box(x - 0.12, 0.92, z - 0.12, x + 0.12, 1.22, z + 0.12, C('#bfe3ea'));
+    dyn.box(x - 0.125, 0.96, z - 0.125, x + 0.125, 1.12, z + 0.125, C('#3f9b57'));
+    dyn.box(x - 0.13, 1.22, z - 0.13, x + 0.13, 1.28, z + 0.13, C('#c0392b'));
+  } else if (L.id === 2) {
+    dyn.box(x - 0.2, 0.8, z - 0.14, x + 0.2, 0.83, z + 0.14, C('#9aa1b0'));
+    dyn.box(x - 0.2, 0.83, z + 0.12, x + 0.2, 1.1, z + 0.15, C('#2b2f3a'));
+    dyn.box(x - 0.18, 0.85, z + 0.105, x + 0.18, 1.08, z + 0.12, C('#5ec8ff'), 9);
+  } else if (L.id === 3) {
+    dyn.box(x - 0.16, 0.94, z - 0.11, x + 0.16, 1.06, z + 0.11, C('#6d3691'));
+    dyn.box(x - 0.165, 1.02, z - 0.115, x + 0.165, 1.04, z + 0.115, C('#e3bf63'));
+    dyn.box(-0.06, 1.16, -0.06, 0.06, 1.28, 0.06, C('#7df9ff'), 9, TF(x, 0, z, time * 2.5));
+  }
+  // floating marker so loot is easy to spot
+  const y = 1.75 + Math.sin(time * 3 + L.id) * 0.06;
+  dyn.box(-0.07, y, -0.07, 0.07, y + 0.14, 0.07, C('#ffd84a'), 9, TF(x, 0, z, time * 2));
+}
+
+function addFrontDoor() {
+  const p = door.open, wood = C('#5b3920'), panel = C('#74492a'), gold = C('#e3bf63');
+  for (const [hx, a] of [[14, -p * 1.75], [16, Math.PI + p * 1.75]]) {
+    const T = TF(hx, 0, 11.96, a);
+    dyn.box(0, 0, -0.03, 1, 2.2, 0.03, wood, 0, T);
+    dyn.box(0.14, 0.2, -0.04, 0.86, 0.95, 0.04, panel, 0, T);
+    dyn.box(0.14, 1.15, -0.04, 0.86, 2.0, 0.04, panel, 0, T);
+    dyn.box(0.86, 1.0, -0.07, 0.92, 1.08, 0.07, gold, 0, T);
+  }
+}
+
+// a floating arrow over the stairs that always turns to face you
+function addStairArrow(up) {
+  const y = 1.2 + Math.sin(time * 4) * 0.06, col = C('#7df9ff');
+  const T = TF(27, 0, 2.7, Math.atan2(player.y * U - 2.7, player.x * U - 27));
+  const rows = [[0.24, 0.08], [0.16, 0.08], [0.08, 0.08]];   // arrow head, widest row first
+  if (up) {
+    dyn.box(-0.02, y, -0.07, 0.02, y + 0.3, 0.07, col, 9, T);
+    rows.forEach(([w, h], i) => dyn.box(-0.02, y + 0.3 + i * h, -w, 0.02, y + 0.3 + (i + 1) * h, w, col, 9, T));
+  } else {
+    dyn.box(-0.02, y + 0.24, -0.07, 0.02, y + 0.54, 0.07, col, 9, T);
+    rows.forEach(([w, h], i) => dyn.box(-0.02, y + 0.24 - (i + 1) * h, -w, 0.02, y + 0.24 - i * h, w, col, 9, T));
+  }
+}
+
+function addCone(area, z) {
+  const chase = z.state === 'chase', range = chase ? 150 : VIEW_RANGE, half = VIEW_CONE / 2, N = 20;
+  const col = chase ? [1, 0.25, 0.2] : [1, 0.9, 0.5], o = [z.x * U, 0.035, z.y * U];
+  let prev = null;
+  for (let i = 0; i <= N; i++) {
+    const a = z.ang - half + (i / N) * 2 * half, ca = Math.cos(a), sa = Math.sin(a);
+    let d = 0;
+    while (d < range) {
+      d += 6;
+      if (opaqueAt(area, Math.floor((z.x + ca * d) / TILE), Math.floor((z.y + sa * d) / TILE))) break;
+    }
+    const p = [(z.x + ca * d) * U, 0.035, (z.y + sa * d) * U];
+    if (prev) fx.tri(o, prev, p, col, 9);
+    prev = p;
+  }
+}
+
+function addGun(eye, ang) {
+  const sway = player.moving ? Math.sin(player.walk * 0.5) : 0, k = player.recoil;
+  const T = TF(eye[0], eye[1] + Math.abs(sway) * 0.01 + k * 0.02, eye[2], ang + sway * 0.01);
+  const o = -k * 0.06;
+  for (let i = 0; i < 5; i++)          // striped sleeve
+    gun.box(0.1 + i * 0.052 + o, -0.345, 0.13, 0.152 + i * 0.052 + o, -0.225, 0.215, C(i % 2 ? '#1b1c22' : '#ecebe6'), 10, T);
+  gun.box(0.36 + o, -0.31, 0.14, 0.47 + o, -0.2, 0.205, C('#e2b48c'), 10, T);       // hand
+  gun.box(0.4 + o, -0.3, 0.155, 0.46 + o, -0.185, 0.19, C('#17181d'), 10, T);       // grip
+  gun.box(0.4 + o, -0.2, 0.155, 0.68 + o, -0.185, 0.19, C('#22252c'), 10, T);       // frame
+  gun.box(0.4 + o, -0.185, 0.15, 0.72 + o, -0.135, 0.195, C('#4a4f5b'), 10, T);     // slide
+  gun.box(0.72 + o, -0.175, 0.16, 0.735 + o, -0.145, 0.185, C('#0e0f12'), 10, T);   // muzzle
+  gun.box(0.41 + o, -0.135, 0.165, 0.43 + o, -0.125, 0.18, C('#17181d'), 10, T);    // sights
+  gun.box(0.69 + o, -0.135, 0.168, 0.71 + o, -0.125, 0.177, C('#17181d'), 10, T);
+  if (player.flash > 0) {
+    gun.box(0.735 + o, -0.215, 0.12, 0.84 + o, -0.105, 0.225, C('#fff3b0'), 9, T);
+    gun.box(0.735 + o, -0.25, 0.158, 0.92 + o, -0.07, 0.187, C('#ffb347'), 9, T);
+    gun.box(0.735 + o, -0.175, 0.085, 0.92 + o, -0.145, 0.26, C('#ffb347'), 9, T);
+  }
+}
+
+function render3D() {
+  if (glError) return;
+  const area = areas[cur], out = cur === 'outside', title = state === 'title';
+  // camera
+  let eye, target, camAng = player.ang;
+  if (title) {
+    const a = time * 0.12;
+    eye = [15 + Math.sin(a) * 10, 4.4, 30]; target = [15, 3.3, 7];
+  } else {
+    const bob = player.moving && state === 'play' ? Math.sin(player.walk) * 0.035 : 0;
+    const jit = shake > 0 && state === 'play' ? (Math.random() - 0.5) * shake * 0.06 : 0;
+    camAng = player.ang + jit;
+    const drop = state === 'dead' ? Math.min(1.15, deadT * 2.4) : 0;
+    eye = [player.x * U, EYE + bob - drop + (state === 'dead' ? 0 : jit), player.y * U];
+    target = [eye[0] + Math.cos(camAng), eye[1] + (state === 'dead' ? Math.min(0.5, deadT * 0.8) : 0), eye[2] + Math.sin(camAng)];
+  }
+  const view = lookAt(eye, target);
+  VP = matMul(PROJ, view.m);
+
+  const sky = out ? [0.03, 0.045, 0.11] : [0, 0, 0];
+  gl.clearColor(sky[0], sky[1], sky[2], 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(loc.uVP, false, VP);
+  gl.uniform3fv(loc.uEye, eye); gl.uniform3fv(loc.uDir, view.dir);
+  gl.uniform1f(loc.uAmbient, title ? 0.62 : out ? 0.4 : 0.3);
+  gl.uniform1f(loc.uTorch, title ? 0 : 1);
+  gl.uniform3fv(loc.uFog, sky); gl.uniform1f(loc.uFogD, out ? 95 : 30);
+  gl.uniform3fv(loc.uSunDir, MOON_DIR);
+  gl.uniform3fv(loc.uSunCol, out ? [0.22, 0.27, 0.4] : [0, 0, 0]);
+  gl.uniform1f(loc.uAlpha, 1);
+
+  // little lights: gun flash, glowing loot, porch lamp / exit
+  const LP = new Float32Array(16), LC = new Float32Array(12);
+  let li = 0;
+  const light = (x, y, z, r, cr, cg, cb) => { if (li > 3) return; LP.set([x, y, z, r], li * 4); LC.set([cr, cg, cb], li * 3); li++; };
+  if (!title && player.flash > 0) light(eye[0] + view.dir[0] * 0.7, eye[1] - 0.1, eye[2] + view.dir[2] * 0.7, 11, 1.5, 1.1, 0.6);
+  if (out) light(15, 2.3, 12.7, 7, 1.0, 0.75, 0.4);
+  else {
+    for (const L of loots) if (L.area === cur && !L.stolen) {
+      const p = 0.75 + 0.25 * Math.sin(time * 4 + L.id);
+      light(L.x * U, 1.5, L.y * U, 3.2, 0.5 * p, 0.4 * p, 0.14 * p);
+    }
+    if (cur === 'f1' && lootCount >= 4) light(15, 1.6, 19.2, 5, 0.2, 0.9, 0.35);
+  }
+  gl.uniform4fv(loc.uLP, LP); gl.uniform3fv(loc.uLC, LC);
+
+  drawMesh(area.mesh);
+
+  // moving things
+  dyn.reset(); fx.reset(); gun.reset();
+  if (out) addFrontDoor(); else addStairArrow(cur === 'f1');
+  for (const L of loots) if (L.area === cur) addLoot(L);
+  for (const d of area.decals) dyn.box(d.x * U - d.r * U, 0.021, d.y * U - d.r * U, d.x * U + d.r * U, 0.03, d.y * U + d.r * U, d.col);
+  for (const c of area.corpses) {
+    const T = TF(c.x * U, 0, c.y * U, c.ang);
+    dyn.box(-0.55, 0.02, -0.25, 0.25, 0.22, 0.25, C('#4d4560'), 0, T);
+    dyn.box(-1.25, 0.02, -0.2, -0.55, 0.18, 0.2, C('#3a334a'), 0, T);
+    dyn.box(0.27, 0.02, -0.16, 0.6, 0.3, 0.16, C('#93b572'), 0, T);
+    dyn.box(0.0, 0.02, 0.25, 0.14, 0.14, 0.85, C('#86a868'), 0, T);
+  }
+  for (const z of area.zombies) if (!z.dead) { addZombie(z); if (!title) addCone(area, z); }
+  for (const b of bullets) dyn.box(-0.28, -0.018, -0.018, 0.12, 0.018, 0.018, C('#ffe9a8'), 9, TF(b.x * U, 1.3, b.y * U, Math.atan2(b.vy, b.vx)));
+  for (const p of particles) {
+    const s = p.size * Math.min(1, p.life / p.max * 2.5), x = p.x * U, z = p.y * U;
+    dyn.box(x - s, p.h - s, z - s, x + s, p.h + s, z + s, p.col, 9);
+  }
+  if (cur === 'f1' && lootCount >= 4) {
+    const y = 1.5 + Math.sin(time * 5) * 0.1;
+    dyn.box(-0.14, y, -0.14, 0.14, y + 0.28, 0.14, C('#8dffa0'), 9, TF(15, 0, 19.3, time * 2));
+  }
+  drawBatch(dyn);
+
+  // see-through sight cones on the floor
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.uniform1f(loc.uAlpha, 0.17);
+  drawBatch(fx);
+  gl.uniform1f(loc.uAlpha, 1); gl.depthMask(true); gl.disable(gl.BLEND);
+
+  // the gun in your hand, drawn on top
+  if (state === 'play') {
+    addGun(eye, camAng);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    drawBatch(gun);
+  }
+}
+
+// ============================================================
+//  HUD (flat drawing on top of the 3D view)
+// ============================================================
+function drawLootIcon(g, id, cx, cy, s) {
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  if (id === 1) {
+    g.fillStyle = '#bfe3ea'; rr(g, -7, -7, 14, 16, 4); g.fill();
+    g.fillStyle = '#3f9b57'; g.fillRect(-5, -1, 10, 8);
+    g.fillStyle = '#d7f2c9'; g.fillRect(-2, 1, 4, 4);
+    g.fillStyle = '#c0392b'; g.fillRect(-6, -10, 12, 4);
+  } else if (id === 2) {
+    g.fillStyle = '#2b2f3a'; rr(g, -9, -9, 18, 12, 2); g.fill();
+    g.fillStyle = '#5ec8ff'; g.fillRect(-7, -7, 14, 8);
+    g.fillStyle = '#9aa1b0'; rr(g, -11, 3, 22, 5, 2); g.fill();
+  } else if (id === 3) {
+    g.fillStyle = '#6d3691'; rr(g, -9, -2, 18, 10, 2); g.fill();
+    g.fillStyle = '#8f4fb8'; g.fillRect(-9, -2, 18, 3);
+    g.fillStyle = '#e3bf63'; g.fillRect(-1.5, 0, 3, 4);
+    g.fillStyle = '#7df9ff'; g.beginPath(); g.moveTo(0, -11); g.lineTo(5, -6); g.lineTo(0, -1); g.lineTo(-5, -6); g.closePath(); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(-1, -8, 2, 2);
+  } else {
+    g.fillStyle = '#59606e'; rr(g, -10, -10, 20, 20, 3); g.fill();
+    g.fillStyle = '#737b8b'; rr(g, -7, -7, 14, 14, 2); g.fill();
+    g.fillStyle = '#d5dae4'; circle(g, -1, 0, 4); g.fill();
+    g.fillStyle = '#3a3f4a'; circle(g, -1, 0, 1.6); g.fill();
+    g.fillStyle = '#e3bf63'; g.fillRect(4, -3, 2, 6);
+  }
+  g.restore();
+}
+function heart(g, x, y, s, fill) {
+  g.beginPath();
+  g.moveTo(x, y + s * 0.3);
+  g.bezierCurveTo(x, y - s * 0.3, x - s, y - s * 0.3, x - s, y + s * 0.3);
+  g.bezierCurveTo(x - s, y + s * 0.8, x, y + s * 1.1, x, y + s * 1.4);
+  g.bezierCurveTo(x, y + s * 1.1, x + s, y + s * 0.8, x + s, y + s * 0.3);
+  g.bezierCurveTo(x + s, y - s * 0.3, x, y - s * 0.3, x, y + s * 0.3);
+  g.fillStyle = fill; g.fill();
+}
+
+// --- minimap
+const MM = 6, MMW = COLS * MM, MMH = ROWS * MM, MMX = W - 12 - MMW, MMY = 54;
+function buildMini(area) {
+  const c = document.createElement('canvas');
+  c.width = MMW * SCALE; c.height = MMH * SCALE;
+  const g = c.getContext('2d'); g.scale(SCALE, SCALE);
+  const out = area.id === 'outside';
+  g.fillStyle = out ? '#1e3c2a' : '#221f2c'; g.fillRect(0, 0, MMW, MMH);
+  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
+    const t = area.grid[r][cc];
+    let col = null;
+    if (t === '#') col = '#a39dba';
+    else if (t === 'H') col = '#7d7668';
+    else if (t === 'F') col = '#6f553a';
+    else if (t === 'Y') col = '#12301f';
+    else if (t === 'p') col = '#77736b';
+    else if (t === 'D') col = '#e3bf63';
+    else if (t === 'U' || t === 'V') col = '#e3bf63';
+    else if (t === 'E') col = '#8dffa0';
+    else if (SOLID.has(t) && !'1234'.includes(t)) col = '#4b4660';
+    if (col) { g.fillStyle = col; g.fillRect(cc * MM, r * MM, MM, MM); }
+  }
+  return c;
+}
+for (const k in areas) areas[k].mini = buildMini(areas[k]);
+
+function drawMinimap() {
+  const area = areas[cur];
+  ctx.fillStyle = 'rgba(8,8,16,0.75)'; rr(ctx, MMX - 5, MMY - 5, MMW + 10, MMH + 10, 8); ctx.fill();
+  ctx.save();
+  ctx.translate(MMX, MMY);
+  ctx.beginPath(); ctx.rect(0, 0, MMW, MMH); ctx.clip();
+  ctx.globalAlpha = 0.92; ctx.drawImage(area.mini, 0, 0, MMW, MMH); ctx.globalAlpha = 1;
+  const k = MM / TILE;
+  for (const L of loots) if (L.area === cur && !L.stolen) {
+    ctx.fillStyle = '#ffd84a'; circle(ctx, L.x * k, L.y * k, 3 + Math.sin(time * 5 + L.id)); ctx.fill();
+  }
+  for (const z of area.zombies) {
+    if (z.dead) continue;
+    const chase = z.state === 'chase';
+    ctx.fillStyle = chase ? 'rgba(255,70,60,0.35)' : 'rgba(255,232,130,0.3)';
+    ctx.beginPath(); ctx.moveTo(z.x * k, z.y * k);
+    ctx.arc(z.x * k, z.y * k, (chase ? 110 : VIEW_RANGE) * k, z.ang - VIEW_CONE / 2, z.ang + VIEW_CONE / 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = chase ? '#ff4a40' : '#8fd45f'; circle(ctx, z.x * k, z.y * k, 3.2); ctx.fill();
+  }
+  // you
+  ctx.translate(player.x * k, player.y * k); ctx.rotate(player.ang);
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-2, 0); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function objective() {
+  if (hint) return hint.text;
+  if (cur === 'outside') return door.open < 1 ? 'Walk up to the front door to open it' : 'Go inside the house';
+  if (lootCount >= 4) return 'All 4 robberies done — get out through the front door!';
+  if (Math.hypot(player.x - 27 * TILE, player.y - 3 * TILE) < 3.2 * TILE)
+    return cur === 'f1' ? 'Walk onto the stairs to go up' : 'Walk onto the stairs to go down';
+  const n = 4 - lootCount;
+  return `Rob the house — ${n} robber${n === 1 ? 'y' : 'ies'} to go`;
+}
+
+function outlined(str, x, y, size, color) {
+  ctx.font = `bold ${size}px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.lineJoin = 'round';
+  ctx.strokeText(str, x, y); ctx.fillStyle = color; ctx.fillText(str, x, y);
+}
+
+function drawHUD() {
+  const area = areas[cur];
+  // markers floating over zombies you can see
+  for (const z of area.zombies) {
+    if (z.dead || !lineOfSight(area, player.x, player.y, z.x, z.y)) continue;
+    const p = project(z.x * U, 1.95, z.y * U);
+    if (!p) continue;
+    const s = Math.min(2.2, 9 / p[2]);
+    if (z.hp < Z_HP) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(p[0] - 22 * s, p[1] - 4, 44 * s, 6);
+      ctx.fillStyle = '#7ddc5a'; ctx.fillRect(p[0] - 22 * s + 1, p[1] - 3, (44 * s - 2) * z.hp / Z_HP, 4);
+    }
+    if (z.alertT > 0) outlined('!', p[0], p[1] - 22, Math.max(18, 30 * s), '#ff4a40');
+    else if (z.confusedT > 0) outlined('?', p[0], p[1] - 22, Math.max(18, 28 * s), '#ffe27a');
+  }
+  // crosshair
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(W / 2 - 11, H / 2); ctx.lineTo(W / 2 - 4, H / 2); ctx.moveTo(W / 2 + 4, H / 2); ctx.lineTo(W / 2 + 11, H / 2);
+  ctx.moveTo(W / 2, H / 2 - 11); ctx.lineTo(W / 2, H / 2 - 4); ctx.moveTo(W / 2, H / 2 + 4); ctx.lineTo(W / 2, H / 2 + 11);
+  ctx.stroke();
+  // robbing progress
+  for (const L of loots) {
+    if (L.area !== cur || L.stolen || L.progress <= 0) continue;
+    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,0.6)'; circle(ctx, W / 2, H / 2, 34); ctx.stroke();
+    ctx.strokeStyle = '#ffe27a'; ctx.beginPath();
+    ctx.arc(W / 2, H / 2, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, L.progress)); ctx.stroke();
+    outlined(`ROBBING THE ${LOOT_NAMES[L.id]}…`, W / 2, H / 2 + 60, 17, '#ffe27a');
+  }
+  for (const f of floaters) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, 2 - f.t));
+    outlined(f.text, W / 2, H * 0.36 - f.t * 26, 26, '#ffe27a');
+  }
+  ctx.globalAlpha = 1;
+  // ouch
+  if (player.hurt > 0) {
+    const gr = ctx.createRadialGradient(W / 2, H / 2, H * 0.25, W / 2, H / 2, H * 0.75);
+    gr.addColorStop(0, 'rgba(200,0,10,0)'); gr.addColorStop(1, `rgba(200,0,10,${Math.min(0.75, player.hurt * 1.6)})`);
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  }
+  // hearts
+  ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, 12, 10, 104, 34, 8); ctx.fill();
+  for (let i = 0; i < 3; i++) heart(ctx, 34 + i * 30, 17, 9.5, i < player.hp ? '#e5484d' : '#3a3340');
+  // area name
+  ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, W / 2 - 86, 10, 172, 34, 8); ctx.fill();
+  label(ctx, area.name, W / 2, 28, 15, '#e9e6f5');
+  // robberies
+  ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, W - 292, 10, 280, 34, 8); ctx.fill();
+  label(ctx, `ROBBERIES ${lootCount}/4`, W - 280, 28, 14, '#ffe27a', 'left');
+  for (let i = 0; i < 4; i++) {
+    const x = W - 136 + i * 31, L = loots[i];
+    ctx.fillStyle = L.stolen ? 'rgba(255,214,90,0.22)' : 'rgba(255,255,255,0.07)';
+    rr(ctx, x, 14, 26, 26, 5); ctx.fill();
+    ctx.globalAlpha = L.stolen ? 1 : 0.22;
+    drawLootIcon(ctx, L.id, x + 13, 28, 0.85);
+    ctx.globalAlpha = 1;
+  }
+  drawMinimap();
+  // objective line
+  const txt = objective();
+  ctx.font = `bold 15px ${UI_FONT}`;
+  const tw = ctx.measureText(txt).width + 34;
+  ctx.fillStyle = 'rgba(8,8,16,0.78)'; rr(ctx, W / 2 - tw / 2, H - 46, tw, 32, 16); ctx.fill();
+  label(ctx, txt, W / 2, H - 29.5, 15, lootCount >= 4 ? '#8dffa0' : '#f3f0ff');
+  label(ctx, 'UP/DOWN walk   LEFT/RIGHT turn   SPACE shoot', 14, H - 14, 11, 'rgba(255,255,255,0.5)', 'left', UI_FONT, 'normal');
+}
+
+function bigText(str, y, size, color) {
+  ctx.font = `${size}px ${TITLE_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(4, size / 9); ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineJoin = 'round';
+  ctx.strokeText(str, W / 2, y);
+  ctx.fillStyle = color; ctx.fillText(str, W / 2, y);
+}
+
+function render() {
+  render3D();
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (glError) {
+    ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, W, H);
+    label(ctx, glError, W / 2, H / 2, 20, '#ffffff');
+    return;
+  }
+  if (state === 'play') drawHUD();
+  if (trans) {
+    ctx.fillStyle = `rgba(0,0,0,${trans.t < 1 ? trans.t : Math.max(0, 2 - trans.t)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+  if (state === 'title') {
+    ctx.fillStyle = 'rgba(4,5,14,0.5)'; ctx.fillRect(0, 0, W, H);
+    bigText('NIGHT HEIST 3D', 170, 96, '#ffe27a');
+    label(ctx, 'LEVEL 1', W / 2, 242, 22, '#e2def5');
+    outlined('UP / DOWN  —  walk        LEFT / RIGHT  —  turn        SPACE  —  shoot', W / 2, 330, 19, '#ffffff');
+    outlined('Open the front door, do 4 robberies across both floors, then get back out.', W / 2, 376, 16, '#e2def5');
+    outlined('Three zombies live here. Watch the map — gunshots draw them to you.', W / 2, 402, 16, '#e2def5');
+    if (Math.floor(time * 2) % 2 === 0) outlined('PRESS SPACE TO START', W / 2, 490, 26, '#8dffa0');
+  } else if (state === 'dead') {
+    ctx.fillStyle = `rgba(90,0,8,${Math.min(0.72, deadT * 1.2)})`; ctx.fillRect(0, 0, W, H);
+    bigText('THE ZOMBIES GOT YOU', 280, 76, '#ffffff');
+    if (deadT > 0.8) label(ctx, 'PRESS SPACE TO TRY AGAIN', W / 2, 370, 22, '#ffd0d0');
+  } else if (state === 'won') {
+    const a = Math.min(1, winT / 0.6);
+    ctx.fillStyle = `rgba(4,5,14,${0.6 * a})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = a;
+    bigText('FIRST LEVEL COMPLETE', H / 2, 86, '#ffe27a');
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ============================================================
+//  Input + main loop
+// ============================================================
+addEventListener('keydown', e => {
+  const k = e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space' ? 'Space' : e.key;
+  if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
+  initAudio();
+  if (k === 'Space' && !e.repeat) {
+    if (state === 'title') { state = 'play'; player.cool = 0.4; }
+    else if (state === 'dead' && deadT > 0.8) { reset(); state = 'play'; }
+  }
+  keys[k] = true;
+});
+addEventListener('keyup', e => {
+  const k = e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space' ? 'Space' : e.key;
+  keys[k] = false;
+});
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+reset();
+try { initGL(); } catch (err) { glError = '3D could not start: ' + err.message; console.error(err); }
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// small hook for testing from the console
+window.__game = {
+  get state() { return state; }, get cur() { return cur; }, get player() { return player; },
+  get loots() { return loots; }, get lootCount() { return lootCount; }, get door() { return door; },
+  get trans() { return trans; }, get glError() { return glError; }, areas, keys, update, render,
+};
+</script>
+</body>
+</html>

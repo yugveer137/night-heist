@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night Heist — Level 1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #05060c; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas {
+    width: min(100vw, 150vh);
+    height: min(100vh, 66.667vw);
+    display: block;
+    background: #000;
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="640"></canvas>
+<script>
+'use strict';
+
+// ============================================================
+//  Setup
+// ============================================================
+const TILE = 32, COLS = 30, ROWS = 20, W = COLS * TILE, H = ROWS * TILE;
+const canvas = document.getElementById('game');
+const SCALE = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+canvas.width = W * SCALE;
+canvas.height = H * SCALE;
+const ctx = canvas.getContext('2d');
+
+const PLAYER_SPEED = 150, PH = 9;          // player speed (px/s) and half-size
+const ZH = 10;                             // zombie half-size
+const Z_PATROL = 42, Z_CHASE = 98, Z_HP = 4;
+const BULLET_SPEED = 560, SHOT_COOLDOWN = 0.28;
+const ROB_TIME = 1.4, ROB_RANGE = 46;
+const VIEW_RANGE = 215, VIEW_CONE = 1.75;  // zombie sight (px, radians)
+const SHOT_NOISE = 360;                    // how far a gunshot is heard
+
+const TITLE_FONT = '"Impact","Haettenschweiler","Arial Narrow Bold","Arial Black",sans-serif';
+const UI_FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif';
+
+// ============================================================
+//  Maps  (30 x 20 tiles)
+//  # wall   . floor   E exit door   U stairs up   V stairs down
+//  K counter  T table  C couch  t TV  b bookshelf  B bed  P plant
+//  d desk  W wardrobe  A bathtub   1-4 things to rob
+// ============================================================
+const GROUND = [
+  '##############################',
+  '#KK1KK...#..........#.....UU.#',
+  '#........#..........#.....UU.#',
+  '#........#...TTT....#........#',
+  '#............TTT.............#',
+  '#.....TT.#..........#........#',
+  '#.....TT.#..........#.bbbb...#',
+  '#........#..........#........#',
+  '####..########..##########.###',
+  '#............................#',
+  '#............................#',
+  '######.#######..#######.######',
+  '#........#P.........#........#',
+  '#.CCC....#..........#........#',
+  '#........#..........#........#',
+  '#.....P..#..........#..d2d...#',
+  '#.tt.....#..........#........#',
+  '#........#..........#........#',
+  '#........#..........#........#',
+  '##############EE##############',
+];
+
+const UPSTAIRS = [
+  '##############################',
+  '#BBB.....#AAA.....KK#.....VV.#',
+  '#BBB.....#..........#.....VV.#',
+  '#........#..........#........#',
+  '#.....3..#..........#........#',
+  '#........#..........#........#',
+  '#WW......#..........#.bb.....#',
+  '#........#..........#........#',
+  '###.##########..########..####',
+  '#............................#',
+  '#............................#',
+  '#####.##########.#######.#####',
+  '#........#.........#.........#',
+  '#..BB....#.........#.........#',
+  '#..BB....#...ddd...#......4..#',
+  '#........#.........#.........#',
+  '#......P.#.........#.bbb.....#',
+  '#........#.........#.........#',
+  '#........#.........#.........#',
+  '##############################',
+];
+
+const HOUSE = { c0: 6, c1: 23, r0: 2, r1: 11 };   // footprint of the house in the yard
+const TREES = [[3,3],[2,8],[4,13],[26,4],[27,9],[25,14],[9,15],[21,16],[3,17],[26,17],[10,13],[19,13]];
+
+function buildOutside() {
+  const g = [];
+  for (let r = 0; r < ROWS; r++) {
+    const row = [];
+    for (let c = 0; c < COLS; c++)
+      row.push(r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1 ? 'F' : '.');
+    g.push(row);
+  }
+  for (let r = HOUSE.r0; r <= HOUSE.r1; r++)
+    for (let c = HOUSE.c0; c <= HOUSE.c1; c++) g[r][c] = 'H';
+  g[11][14] = 'D'; g[11][15] = 'D';
+  for (let r = 12; r <= 18; r++) { g[r][14] = 'p'; g[r][15] = 'p'; }
+  for (const [c, r] of TREES) g[r][c] = 'Y';
+  return g;
+}
+
+const toGrid = rows => rows.map(s => {
+  if (s.length !== COLS) throw new Error('Bad map row: ' + s);
+  return s.split('');
+});
+
+const areas = {
+  outside: { id: 'outside', name: 'FRONT YARD',   grid: buildOutside(),   zombies: [], decals: [] },
+  f1:      { id: 'f1',      name: 'GROUND FLOOR', grid: toGrid(GROUND),   zombies: [], decals: [] },
+  f2:      { id: 'f2',      name: 'UPSTAIRS',     grid: toGrid(UPSTAIRS), zombies: [], decals: [] },
+};
+
+const SOLID  = new Set(['#','K','T','C','t','b','B','P','d','W','A','1','2','3','4','H','F','Y']);
+const OPAQUE = new Set(['#','b','W','H','Y']);          // blocks sight and bullets
+const LOOT_NAMES = { 1: 'CASH JAR', 2: 'LAPTOP', 3: 'JEWELRY', 4: 'SAFE' };
+
+// ============================================================
+//  Helpers
+// ============================================================
+const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+function mulberry(seed) {
+  return function () {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function angDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return d;
+}
+function rr(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+function circle(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); }
+function label(g, str, x, y, size, color, align = 'center', font = UI_FONT, weight = 'bold') {
+  g.font = `${weight} ${size}px ${font}`;
+  g.textAlign = align; g.textBaseline = 'middle';
+  g.fillStyle = color; g.fillText(str, x, y);
+}
+
+function tileAt(area, c, r) {
+  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return '#';
+  return area.grid[r][c];
+}
+function solidAt(area, c, r) {
+  const t = tileAt(area, c, r);
+  if (t === 'D') return door.open < 1;
+  return SOLID.has(t);
+}
+function opaqueAt(area, c, r) {
+  const t = tileAt(area, c, r);
+  if (t === 'D') return door.open < 1;
+  return OPAQUE.has(t);
+}
+function boxHits(area, x, y, half) {
+  const c0 = Math.floor((x - half) / TILE), c1 = Math.floor((x + half - 0.001) / TILE);
+  const r0 = Math.floor((y - half) / TILE), r1 = Math.floor((y + half - 0.001) / TILE);
+  for (let r = r0; r <= r1; r++)
+    for (let c = c0; c <= c1; c++)
+      if (solidAt(area, c, r)) return true;
+  return false;
+}
+function moveBody(area, b, dx, dy, half) {
+  if (dx && !boxHits(area, b.x + dx, b.y, half)) b.x += dx;
+  if (dy && !boxHits(area, b.x, b.y + dy, half)) b.y += dy;
+}
+function lineOfSight(area, x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 6);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if (opaqueAt(area, Math.floor((x0 + (x1 - x0) * t) / TILE), Math.floor((y0 + (y1 - y0) * t) / TILE)))
+      return false;
+  }
+  return true;
+}
+// Flood-fill distances from a target tile, used by zombies to path around walls.
+function distField(area, tc, tr) {
+  const d = new Int16Array(COLS * ROWS).fill(-1);
+  const q = [tc, tr];
+  d[tr * COLS + tc] = 0;
+  for (let i = 0; i < q.length; i += 2) {
+    const c = q[i], r = q[i + 1], v = d[r * COLS + c];
+    for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nc = c + dc, nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+      if (d[nr * COLS + nc] >= 0) continue;
+      const t = area.grid[nr][nc];
+      if (SOLID.has(t) || t === 'U' || t === 'V' || t === 'E' || t === 'D') continue;
+      d[nr * COLS + nc] = v + 1;
+      q.push(nc, nr);
+    }
+  }
+  return d;
+}
+
+// ============================================================
+//  Sound (tiny synth, no files)
+// ============================================================
+let AC = null, master = null;
+function initAudio() {
+  if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    master = AC.createGain(); master.gain.value = 0.6; master.connect(AC.destination);
+  } catch (e) { AC = null; }
+}
+function tone(f, dur, type = 'sine', vol = 0.1, to = null, delay = 0) {
+  if (!AC) return;
+  const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol, freq) {
+  if (!AC) return;
+  const n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), data = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = AC.createBufferSource(), flt = AC.createBiquadFilter(), g = AC.createGain();
+  src.buffer = buf; flt.type = 'lowpass'; flt.frequency.value = freq; g.gain.value = vol;
+  src.connect(flt); flt.connect(g); g.connect(master); src.start();
+}
+const sfx = {
+  shot()  { noise(0.13, 0.3, 2200); tone(190, 0.09, 'square', 0.07, 55); },
+  hit()   { noise(0.08, 0.18, 700); },
+  kill()  { tone(160, 0.45, 'sawtooth', 0.1, 40); noise(0.25, 0.15, 400); },
+  alert() { tone(150, 0.4, 'sawtooth', 0.08, 85); },
+  groan() { tone(rand(70, 100), 0.6, 'sawtooth', 0.03, 55); },
+  hurt()  { tone(240, 0.25, 'square', 0.12, 70); },
+  loot()  { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'triangle', 0.13, null, i * 0.07)); },
+  door()  { tone(110, 0.45, 'sawtooth', 0.05, 230); },
+  step()  { tone(300, 0.12, 'triangle', 0.05, 180); tone(240, 0.12, 'triangle', 0.05, 140, 0.12); },
+  die()   { tone(300, 0.9, 'sawtooth', 0.12, 40); },
+  win()   { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, null, i * 0.12)); },
+};
+
+// ============================================================
+//  Game state
+// ============================================================
+let state = 'title';             // title | play | dead | won
+let cur = 'outside';
+let player, door, loots, lootCount, bullets, particles, floaters, trans, hint, shake;
+let time = 0, winT = 0, deadT = 0;
+const keys = {};
+
+function makeZombie(c, r, patrol) {
+  return {
+    x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, hp: Z_HP, ang: Math.PI, lookBase: Math.PI,
+    state: 'patrol', patrol, pi: 0, wait: 0, lost: 0, field: null, fieldT: 0, fieldKey: '',
+    alertT: 0, confusedT: 0, hurtT: 0, dead: false, phase: rand(6), groanT: rand(2, 6),
+  };
+}
+
+function reset() {
+  cur = 'outside';
+  player = {
+    x: 15 * TILE, y: 17.5 * TILE, fx: 0, fy: -1, beam: -Math.PI / 2,
+    hp: 3, inv: 0, cool: 0.4, flash: 0, walk: 0, moving: false, kx: 0, ky: 0,
+  };
+  door = { open: 0, opening: false };
+  areas.outside.zombies = [];
+  areas.f1.zombies = [
+    makeZombie(22, 9, [[3, 9], [15, 9], [15, 5], [11, 2], [18, 6], [15, 9], [26, 10]]),
+  ];
+  areas.f2.zombies = [
+    makeZombie(5, 9, [[2, 10], [27, 9], [14, 10]]),
+    makeZombie(24, 16, [[22, 13], [27, 17], [22, 17], [27, 12]]),
+  ];
+  for (const k in areas) areas[k].decals = [];
+  loots = [];
+  for (const id of ['f1', 'f2']) {
+    const g = areas[id].grid;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+      if ('1234'.includes(g[r][c]))
+        loots.push({ id: +g[r][c], area: id, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, progress: 0, stolen: false });
+  }
+  loots.sort((a, b) => a.id - b.id);
+  lootCount = 0;
+  bullets = []; particles = []; floaters = [];
+  trans = null; hint = null; shake = 0;
+}
+
+function say(text, secs = 4) { hint = { text, t: secs }; }
+
+function goTo(area, x, y, fx, fy, onDone) {
+  trans = { t: 0, to: area, x, y, fx, fy, swapped: false, onDone };
+}
+
+// ============================================================
+//  Update
+// ============================================================
+function update(dt) {
+  time += dt;
+  if (state === 'title') return;
+  updateParticles(dt);
+  if (state === 'won') { winT += dt; return; }
+  if (state === 'dead') { deadT += dt; return; }
+
+  if (hint) { hint.t -= dt; if (hint.t <= 0) hint = null; }
+  shake = Math.max(0, shake - dt * 3);
+  if (door.opening) {
+    door.open = Math.min(1, door.open + dt / 0.45);
+    if (door.open >= 1) door.opening = false;
+  }
+
+  if (trans) {
+    trans.t += dt / 0.32;
+    if (trans.t >= 1 && !trans.swapped) {
+      trans.swapped = true;
+      for (const z of areas[cur].zombies) if (!z.dead && z.state === 'chase') { z.state = 'patrol'; z.wait = 1; z.lookBase = z.ang; }
+      cur = trans.to;
+      player.x = trans.x; player.y = trans.y; player.fx = trans.fx; player.fy = trans.fy;
+      player.beam = Math.atan2(trans.fy, trans.fx);
+      player.kx = player.ky = 0;
+      bullets = [];
+    }
+    if (trans.t >= 2) { const cb = trans.onDone; trans = null; if (cb) cb(); }
+    return;
+  }
+
+  updatePlayer(dt);
+  if (trans || state !== 'play') return;
+  updateRobbing(dt);
+  const area = areas[cur];
+  for (const z of area.zombies) updateZombie(area, z, dt);
+  separateZombies(area);
+  updateBullets(area, dt);
+  for (const f of floaters) { f.t += dt; f.y -= 22 * dt; }
+  floaters = floaters.filter(f => f.t < 1.6);
+}
+
+function updatePlayer(dt) {
+  const area = areas[cur];
+  const ix = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  const iy = (keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0);
+  player.moving = !!(ix || iy);
+  let dx = 0, dy = 0;
+  if (player.moving) {
+    const l = Math.hypot(ix, iy);
+    player.fx = ix / l; player.fy = iy / l;
+    player.walk += dt * 11;
+    dx = player.fx * PLAYER_SPEED * dt; dy = player.fy * PLAYER_SPEED * dt;
+  }
+  player.beam += angDiff(Math.atan2(player.fy, player.fx), player.beam) * Math.min(1, dt * 14);
+  player.inv = Math.max(0, player.inv - dt);
+  player.cool = Math.max(0, player.cool - dt);
+  player.flash = Math.max(0, player.flash - dt);
+
+  // knockback from zombie hits
+  dx += player.kx * dt; dy += player.ky * dt;
+  const damp = Math.pow(0.0015, dt);
+  player.kx *= damp; player.ky *= damp;
+
+  // push on the closed front door to open it
+  if (cur === 'outside' && door.open === 0 && !door.opening && iy < 0) {
+    const c = Math.floor(player.x / TILE), r = Math.floor((player.y - PH - 4) / TILE);
+    if (tileAt(area, c, r) === 'D') { door.opening = true; sfx.door(); }
+  }
+
+  // move with a little corner help so doorways are easy to get through
+  if (dx) {
+    if (!boxHits(area, player.x + dx, player.y, PH)) player.x += dx;
+    else if (!iy) nudge(area, 'y', dx, dt);
+  }
+  if (dy) {
+    if (!boxHits(area, player.x, player.y + dy, PH)) player.y += dy;
+    else if (!ix) nudge(area, 'x', dy, dt);
+  }
+
+  // shoot
+  if (keys.Space && player.cool <= 0) {
+    player.cool = SHOT_COOLDOWN; player.flash = 0.07;
+    bullets.push({
+      x: player.x + player.fx * 15, y: player.y + player.fy * 15,
+      vx: player.fx * BULLET_SPEED, vy: player.fy * BULLET_SPEED, life: 1.2,
+    });
+    sfx.shot(); shake = Math.max(shake, 0.25);
+    for (const z of area.zombies)
+      if (!z.dead && Math.hypot(z.x - player.x, z.y - player.y) < SHOT_NOISE) alertZombie(z);
+  }
+
+  // doors and stairs
+  const t = tileAt(area, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
+  if (cur === 'outside' && t === 'D') {
+    goTo('f1', 15 * TILE, 18.4 * TILE, 0, -1, () => {
+      if (lootCount === 0) say('Sneak past the zombies or shoot them. Stand next to glowing things to rob them.', 7);
+    });
+  } else if (t === 'E') {
+    const done = lootCount >= 4;
+    goTo('outside', 15 * TILE, 12.7 * TILE, 0, 1, () => {
+      if (done) { state = 'won'; winT = 0; sfx.win(); }
+      else {
+        const n = 4 - lootCount;
+        say(`You still have ${n} robber${n === 1 ? 'y' : 'ies'} to do. Get back in there!`, 5);
+      }
+    });
+  } else if (t === 'U') {
+    sfx.step(); goTo('f2', 27 * TILE, 3.5 * TILE, 0, 1);
+  } else if (t === 'V') {
+    sfx.step(); goTo('f1', 27 * TILE, 3.5 * TILE, 0, 1);
+  }
+}
+
+// blocked by a corner: slide sideways if a small shift would let the same move through
+function nudge(area, axis, delta, dt) {
+  const step = PLAYER_SPEED * dt;
+  for (let k = 2; k <= 14; k += 2) {
+    for (const s of [-1, 1]) {
+      const tx = axis === 'y' ? player.x + delta : player.x + s * k;
+      const ty = axis === 'y' ? player.y + s * k : player.y + delta;
+      if (!boxHits(area, tx, ty, PH)) {
+        const m = s * Math.min(k, step);
+        if (axis === 'y') { if (!boxHits(area, player.x, player.y + m, PH)) player.y += m; }
+        else if (!boxHits(area, player.x + m, player.y, PH)) player.x += m;
+        return;
+      }
+    }
+  }
+}
+
+function updateRobbing(dt) {
+  let target = null, best = ROB_RANGE;
+  for (const L of loots) {
+    if (L.stolen || L.area !== cur) continue;
+    const d = Math.hypot(L.x - player.x, L.y - player.y);
+    if (d < best) { best = d; target = L; }
+  }
+  for (const L of loots) {
+    if (L.stolen) continue;
+    if (L === target) {
+      L.progress += dt / ROB_TIME;
+      if (L.progress >= 1) {
+        L.stolen = true; lootCount++;
+        sfx.loot();
+        floaters.push({ x: L.x, y: L.y - 26, text: `${LOOT_NAMES[L.id]} STOLEN!  ${lootCount}/4`, t: 0, color: '#ffe27a' });
+        for (let i = 0; i < 18; i++) {
+          const a = rand(Math.PI * 2), s = rand(40, 150);
+          particles.push({ x: L.x, y: L.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.4, 0.9), max: 0.9, color: '#ffd84a', size: rand(1.5, 3.5) });
+        }
+        if (lootCount >= 4) say('All 4 robberies done — get out through the front door!', 9999);
+      }
+    } else L.progress = Math.max(0, L.progress - dt * 2);
+  }
+}
+
+function alertZombie(z) {
+  if (z.dead) return;
+  z.lost = 0;
+  if (z.state === 'chase') return;
+  z.state = 'chase'; z.alertT = 1; z.confusedT = 0; z.fieldT = 0;
+  sfx.alert();
+}
+
+function zombieSees(area, z, dx, dy, dist) {
+  if (dist < 50) return lineOfSight(area, z.x, z.y, player.x, player.y);
+  if (z.state === 'chase') return dist < 320 && lineOfSight(area, z.x, z.y, player.x, player.y);
+  if (dist > VIEW_RANGE) return false;
+  if (Math.abs(angDiff(Math.atan2(dy, dx), z.ang)) > VIEW_CONE / 2) return false;
+  return lineOfSight(area, z.x, z.y, player.x, player.y);
+}
+
+function updateZombie(area, z, dt) {
+  if (z.dead) return;
+  z.phase += dt;
+  z.hurtT = Math.max(0, z.hurtT - dt);
+  z.alertT = Math.max(0, z.alertT - dt);
+  z.confusedT = Math.max(0, z.confusedT - dt);
+  z.groanT -= dt;
+  if (z.groanT <= 0) { z.groanT = rand(4, 9); sfx.groan(); }
+
+  const dx = player.x - z.x, dy = player.y - z.y, dist = Math.hypot(dx, dy);
+  const sees = zombieSees(area, z, dx, dy, dist);
+  if (z.state === 'patrol') { if (sees) alertZombie(z); }
+  else if (sees) z.lost = 0;
+  else {
+    z.lost += dt;
+    if (z.lost > 4) { z.state = 'patrol'; z.wait = 2; z.lookBase = z.ang; z.confusedT = 2; }
+  }
+
+  // bite
+  if (dist < 21 && player.inv <= 0) {
+    player.hp--; player.inv = 1.3;
+    const l = dist || 1;
+    player.kx = dx / l * 420; player.ky = dy / l * 420;
+    shake = 1; sfx.hurt();
+    for (let i = 0; i < 12; i++) {
+      const a = rand(Math.PI * 2), s = rand(40, 160);
+      particles.push({ x: player.x, y: player.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.3, 0.6), max: 0.6, color: '#d8303a', size: rand(2, 4) });
+    }
+    if (player.hp <= 0) { state = 'dead'; deadT = 0; sfx.die(); return; }
+  }
+
+  // choose where to go
+  let tc, tr, speed;
+  if (z.state === 'chase') {
+    tc = Math.floor(player.x / TILE); tr = Math.floor(player.y / TILE); speed = Z_CHASE;
+  } else {
+    if (z.wait > 0) {
+      z.wait -= dt;
+      z.ang = z.lookBase + Math.sin(z.phase * 1.7) * 0.9;
+      return;
+    }
+    [tc, tr] = z.patrol[z.pi]; speed = Z_PATROL;
+  }
+
+  z.fieldT -= dt;
+  const key = tc + ',' + tr;
+  if (!z.field || z.fieldT <= 0 || z.fieldKey !== key) {
+    z.field = distField(area, tc, tr); z.fieldT = 0.3; z.fieldKey = key;
+  }
+  const zc = Math.floor(z.x / TILE), zr = Math.floor(z.y / TILE);
+  const here = z.field[zr * COLS + zc];
+  let gx = z.x, gy = z.y;
+  if (z.state === 'chase' && (here < 0 || here <= 1)) { gx = player.x; gy = player.y; }
+  else if (here === 0) { gx = (tc + 0.5) * TILE; gy = (tr + 0.5) * TILE; }
+  else if (here > 0) {
+    let bd = here, bc = zc, br = zr;
+    for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nc = zc + dc, nr = zr + dr;
+      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+      const v = z.field[nr * COLS + nc];
+      if (v >= 0 && v < bd) { bd = v; bc = nc; br = nr; }
+    }
+    gx = (bc + 0.5) * TILE; gy = (br + 0.5) * TILE;
+  }
+
+  const mx = gx - z.x, my = gy - z.y, ml = Math.hypot(mx, my);
+  if (z.state === 'patrol' && here === 0 && ml < 5) {
+    z.pi = (z.pi + 1) % z.patrol.length; z.wait = 1.4; z.lookBase = z.ang;
+    return;
+  }
+  if (ml > 0.5) {
+    const step = Math.min(ml, speed * dt);
+    moveBody(area, z, mx / ml * step, my / ml * step, ZH);
+    z.ang += angDiff(Math.atan2(my, mx), z.ang) * Math.min(1, dt * 7);
+  }
+}
+
+function separateZombies(area) {
+  const zs = area.zombies.filter(z => !z.dead);
+  for (let i = 0; i < zs.length; i++) for (let j = i + 1; j < zs.length; j++) {
+    const a = zs[i], b = zs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    if (d < 22) {
+      const p = (22 - d) / 2;
+      moveBody(area, a, -dx / d * p, -dy / d * p, ZH);
+      moveBody(area, b, dx / d * p, dy / d * p, ZH);
+    }
+  }
+}
+
+function updateBullets(area, dt) {
+  for (const b of bullets) {
+    const steps = Math.ceil(BULLET_SPEED * dt / 8);
+    for (let i = 0; i < steps && !b.dead; i++) {
+      b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
+      if (b.x < 0 || b.y < 0 || b.x >= W || b.y >= H || opaqueAt(area, Math.floor(b.x / TILE), Math.floor(b.y / TILE))) {
+        b.dead = true;
+        for (let k = 0; k < 5; k++) {
+          const a = rand(Math.PI * 2), s = rand(30, 120);
+          particles.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.1, 0.3), max: 0.3, color: '#ffe9a8', size: rand(1, 2.5) });
+        }
+        break;
+      }
+      for (const z of area.zombies) {
+        if (z.dead || Math.hypot(z.x - b.x, z.y - b.y) > 14) continue;
+        b.dead = true;
+        z.hp--; z.hurtT = 0.14;
+        const l = Math.hypot(b.vx, b.vy);
+        moveBody(area, z, b.vx / l * 7, b.vy / l * 7, ZH);
+        alertZombie(z);
+        for (let k = 0; k < 8; k++) {
+          const a = Math.atan2(b.vy, b.vx) + rand(-0.9, 0.9), s = rand(40, 170);
+          particles.push({ x: b.x, y: b.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.25, 0.55), max: 0.55, color: '#5d9c3c', size: rand(2, 4) });
+        }
+        if (z.hp <= 0) {
+          z.dead = true; sfx.kill(); shake = Math.max(shake, 0.5);
+          for (let k = 0; k < 7; k++)
+            area.decals.push({ x: z.x + rand(-13, 13), y: z.y + rand(-13, 13), r: rand(5, 12), color: k % 2 ? '#35591f' : '#2a4619' });
+          for (let k = 0; k < 22; k++) {
+            const a = rand(Math.PI * 2), s = rand(40, 210);
+            particles.push({ x: z.x, y: z.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(0.3, 0.8), max: 0.8, color: k % 3 ? '#5d9c3c' : '#3c6a26', size: rand(2, 5) });
+          }
+        } else sfx.hit();
+        break;
+      }
+    }
+    b.life -= dt;
+  }
+  bullets = bullets.filter(b => !b.dead && b.life > 0);
+}
+
+function updateParticles(dt) {
+  for (const p of particles) {
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    p.vx *= Math.pow(0.02, dt); p.vy *= Math.pow(0.02, dt);
+    p.life -= dt;
+  }
+  particles = particles.filter(p => p.life > 0);
+}
+
+// ============================================================
+//  Static scenery (drawn once into off-screen layers)
+// ============================================================
+function makeLayer(draw) {
+  const c = document.createElement('canvas');
+  c.width = W * SCALE; c.height = H * SCALE;
+  const g = c.getContext('2d');
+  g.scale(SCALE, SCALE);
+  draw(g);
+  return c;
+}
+const same = (G, c, r, t) => r >= 0 && r < ROWS && c >= 0 && c < COLS && G[r][c] === t;
+function tileRect(G, c, r, t, pad) {
+  const l = same(G, c - 1, r, t) ? 0 : pad, rt = same(G, c + 1, r, t) ? 0 : pad;
+  const tp = same(G, c, r - 1, t) ? 0 : pad, b = same(G, c, r + 1, t) ? 0 : pad;
+  return [c * TILE + l, r * TILE + tp, TILE - l - rt, TILE - tp - b];
+}
+function block(g, G, c, r, t, pad, color) {
+  const [x, y, w, h] = tileRect(G, c, r, t, pad);
+  g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(x + 2, y + 3, w, h);
+  g.fillStyle = color; g.fillRect(x, y, w, h);
+  return [x, y, w, h];
+}
+
+function drawFurniture(g, G, c, r, t) {
+  const x0 = c * TILE, y0 = r * TILE, cx = x0 + 16, cy = y0 + 16;
+  if (t === 'K') {
+    const [x, y, w, h] = block(g, G, c, r, t, 1, '#8f939c');
+    g.fillStyle = '#c9cdd6'; g.fillRect(x + 2, y + 2, w - 4, h - 6);
+    if (c % 2 === 1) {
+      g.fillStyle = '#3b3e46';
+      circle(g, cx - 6, cy - 3, 4); g.fill(); circle(g, cx + 6, cy - 3, 4); g.fill();
+    }
+  } else if (t === 'T') {
+    const [x, y, w, h] = block(g, G, c, r, t, 2, '#6b4526');
+    g.fillStyle = '#8f6238'; g.fillRect(x + 2, y + 2, w - 4, h - 4);
+    g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(x + 2, y + 2, w - 4, 3);
+  } else if (t === 'C') {
+    const [x, y, w, h] = block(g, G, c, r, t, 2, '#6e2832');
+    g.fillStyle = '#93404c'; g.fillRect(x + 1, y + 9, w - 2, h - 11);
+    g.fillStyle = '#571f27'; g.fillRect(x, y, w, 8);
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0 + 31, y + 9, 1, h - 11);
+  } else if (t === 't') {
+    const [x, y, w, h] = block(g, G, c, r, t, 3, '#1d1d24');
+    g.fillStyle = '#2f5878'; g.fillRect(x + 2, y + 3, w - 4, 7);
+    g.fillStyle = 'rgba(160,220,255,0.35)'; g.fillRect(x + 4, y + 4, w - 12, 2);
+  } else if (t === 'b') {
+    const [x, y, w, h] = block(g, G, c, r, t, 1, '#4b3019');
+    const cols = ['#b5483d', '#3f7fa6', '#d1a640', '#5a9a5d', '#8d5aa8', '#c97b3a'];
+    for (let i = 0; i < 6; i++) {
+      g.fillStyle = cols[(i + c * 2 + r) % cols.length];
+      g.fillRect(x0 + 2 + i * 5, y + 4, 4, h - 9);
+    }
+    g.fillStyle = '#2f1d0e'; g.fillRect(x, y + h - 4, w, 4);
+  } else if (t === 'B') {
+    const [x, y, w, h] = block(g, G, c, r, t, 2, '#463121');
+    const top = !same(G, c, r - 1, t);
+    g.fillStyle = top ? '#dcdae6' : '#4a6aa3'; g.fillRect(x + 2, y + (top ? 3 : 0), w - 4, h - (top ? 3 : 2));
+    if (top) { g.fillStyle = '#ffffff'; rr(g, x0 + 5, y + 7, 22, 13, 4); g.fill(); }
+    else { g.fillStyle = '#5c7dba'; g.fillRect(x + 2, y, w - 4, 5); }
+  } else if (t === 'P') {
+    g.fillStyle = 'rgba(0,0,0,0.3)'; circle(g, cx + 2, cy + 3, 12); g.fill();
+    g.fillStyle = '#7d4f33'; circle(g, cx, cy, 8); g.fill();
+    g.fillStyle = '#2e7b3e';
+    for (let i = 0; i < 6; i++) { circle(g, cx + Math.cos(i * 1.05) * 8, cy + Math.sin(i * 1.05) * 8, 6); g.fill(); }
+    g.fillStyle = '#48a35a'; circle(g, cx, cy, 6); g.fill();
+  } else if (t === 'd') {
+    const [x, y, w, h] = block(g, G, c, r, t, 2, '#5f3f24');
+    g.fillStyle = '#7d5532'; g.fillRect(x + 1, y + 2, w - 2, h - 5);
+    g.fillStyle = '#e9e4d2'; g.fillRect(x0 + 9, y0 + 9, 11, 13);
+    g.fillStyle = '#9a9483'; g.fillRect(x0 + 11, y0 + 12, 7, 1); g.fillRect(x0 + 11, y0 + 15, 7, 1);
+  } else if (t === 'W') {
+    const [x, y, w, h] = block(g, G, c, r, t, 1, '#3e2817');
+    g.fillStyle = '#573a22'; g.fillRect(x + 2, y + 2, w - 4, h - 5);
+    g.fillStyle = '#2a1a0d'; g.fillRect(x0 + 31, y + 2, 1, h - 5);
+    g.fillStyle = '#d6b25e'; circle(g, x0 + 26, cy, 2); g.fill();
+  } else if (t === 'A') {
+    const [x, y, w, h] = block(g, G, c, r, t, 2, '#e4ecf0');
+    const l = same(G, c - 1, r, t) ? 0 : 4, rt = same(G, c + 1, r, t) ? 0 : 4;
+    g.fillStyle = '#9fd3e2'; g.fillRect(x + l, y + 4, w - l - rt, h - 8);
+    g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(x + l + 3, y + 7, 8, 2);
+  }
+}
+
+function drawInterior(g, area) {
+  const G = area.grid, rnd = mulberry(area.id === 'f1' ? 11 : 29);
+  // wooden floorboards
+  for (let j = 0; j < H / 16; j++) {
+    const v = Math.floor(rnd() * 14);
+    g.fillStyle = `rgb(${98 + v},${68 + v * 0.7},${42 + v * 0.5})`;
+    g.fillRect(0, j * 16, W, 16);
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, j * 16 + 15, W, 1);
+    for (let x = (j * 53) % 110; x < W; x += 110) g.fillRect(x, j * 16, 1, 16);
+  }
+  // tiled rooms
+  const tiled = area.id === 'f1' ? { c0: 1, c1: 8, r0: 1, r1: 7, a: '#c9c3b3', b: '#7f8a92' }
+                                 : { c0: 10, c1: 19, r0: 1, r1: 7, a: '#b9d2d8', b: '#9bbcc5' };
+  for (let r = tiled.r0; r <= tiled.r1; r++) for (let c = tiled.c0; c <= tiled.c1; c++)
+    for (let i = 0; i < 4; i++) {
+      const ox = i % 2, oy = i >> 1;
+      g.fillStyle = (c * 2 + ox + r * 2 + oy) % 2 ? tiled.a : tiled.b;
+      g.fillRect(c * TILE + ox * 16, r * TILE + oy * 16, 16, 16);
+    }
+  // rugs
+  const rugs = area.id === 'f1'
+    ? [[11.6, 13.4, 6.8, 3.9, '#7a2c35', '#c9a24c'], [1.5, 9.25, 27, 1.5, '#2f4d6b', '#b9c7d6'], [1.6, 14.3, 4.6, 1.5, '#3d6650', '#c9d6b9'], [12.2, 2.3, 4.6, 3.4, '#5a4a7a', '#c5b9e0']]
+    : [[1.5, 9.25, 27, 1.5, '#6b2f3f', '#d6b9bf'], [4.6, 2.3, 3.6, 4, '#3d5a7a', '#b9cde0'], [11.4, 15.6, 5.2, 2.4, '#4a6a4a', '#c9d6b9'], [21.5, 2.6, 4, 2.8, '#7a5a2c', '#e0cfa0']];
+  for (const [c, r, w, h, col, edge] of rugs) {
+    g.fillStyle = edge; rr(g, c * TILE, r * TILE, w * TILE, h * TILE, 4); g.fill();
+    g.fillStyle = col; rr(g, c * TILE + 4, r * TILE + 4, w * TILE - 8, h * TILE - 8, 3); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.12)'; g.lineWidth = 1;
+    rr(g, c * TILE + 9, r * TILE + 9, w * TILE - 18, h * TILE - 18, 2); g.stroke();
+  }
+  // stairs and exit
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    const t = G[r][c];
+    if ((t === 'U' || t === 'V') && !same(G, c - 1, r, t) && !same(G, c, r - 1, t)) {
+      const x = c * TILE, y = r * TILE;
+      g.fillStyle = '#2b2118'; g.fillRect(x, y, 64, 64);
+      for (let i = 0; i < 8; i++) {
+        const k = t === 'U' ? i : 7 - i;
+        const v = 70 + k * 17;
+        g.fillStyle = `rgb(${v + 30},${v},${v * 0.62})`;
+        g.fillRect(x + 2, y + i * 8, 60, 7);
+      }
+      g.fillStyle = '#1c150f'; g.fillRect(x, y, 3, 64); g.fillRect(x + 61, y, 3, 64);
+      g.fillStyle = 'rgba(0,0,0,0.55)'; rr(g, x + 9, y + 22, 46, 20, 5); g.fill();
+      label(g, t === 'U' ? '▲ UP' : '▼ DOWN', x + 32, y + 33, 11, '#ffe9a8');
+    }
+    if (t === 'E') {
+      const x = c * TILE, y = r * TILE;
+      g.fillStyle = '#3a2a1c'; g.fillRect(x, y, TILE, TILE);
+      g.fillStyle = '#0d1424'; g.fillRect(x, y + 20, TILE, 12);
+      g.fillStyle = '#6b5a3a'; g.fillRect(x + (same(G, c - 1, r, 'E') ? 0 : 3), y - 15, TILE - 3, 12);
+    }
+  }
+  // furniture
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) drawFurniture(g, G, c, r, G[r][c]);
+  // walls
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (G[r][c] !== '#') continue;
+    const x = c * TILE, y = r * TILE;
+    g.fillStyle = '#2a2636'; g.fillRect(x, y, TILE, TILE);
+    const below = tileAt(area, c, r + 1);
+    if (r < ROWS - 1 && below !== '#') {
+      g.fillStyle = '#5b5270'; g.fillRect(x, y + 14, TILE, 18);
+      g.fillStyle = '#3d3650'; g.fillRect(x, y + 28, TILE, 4);
+      g.fillStyle = '#6f6588'; g.fillRect(x, y + 14, TILE, 2);
+    }
+    g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x, y, TILE, 2);
+    if (r > 0 && tileAt(area, c, r - 1) !== '#') { g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(x, y, TILE, 2); }
+  }
+  // moonlit windows on the outer walls
+  const wins = area.id === 'f1'
+    ? [[4, 0], [13, 0], [16, 0], [23, 0], [0, 4], [0, 14], [29, 5], [29, 15], [4, 19], [5, 19], [24, 19], [25, 19]]
+    : [[4, 0], [14, 0], [15, 0], [23, 0], [0, 4], [0, 15], [29, 5], [29, 15], [4, 19], [13, 19], [14, 19], [24, 19]];
+  for (const [c, r] of wins) {
+    g.fillStyle = '#9fc4e8';
+    if (c === 0 || c === 29) g.fillRect(c * TILE + 13, r * TILE + 4, 6, 24);
+    else g.fillRect(c * TILE + 4, r * TILE + (r === 0 ? 4 : 22), 24, 6);
+  }
+}
+
+function drawOutside(g) {
+  const G = areas.outside.grid, rnd = mulberry(7);
+  g.fillStyle = '#1e3c2a'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 1400; i++) {
+    const x = rnd() * W, y = rnd() * H;
+    g.fillStyle = rnd() > 0.5 ? 'rgba(70,130,80,0.35)' : 'rgba(10,30,18,0.4)';
+    g.fillRect(x, y, 2, 3 + rnd() * 3);
+  }
+  // stone path
+  g.fillStyle = '#4d4a45'; g.fillRect(14 * TILE - 2, 12 * TILE, 68, 7 * TILE);
+  for (let r = 0; r < 14; r++) for (let c = 0; c < 4; c++) {
+    const off = r % 2 ? 8 : 0, v = Math.floor(rnd() * 22);
+    g.fillStyle = `rgb(${112 + v},${108 + v},${100 + v})`;
+    rr(g, 14 * TILE + c * 16 - off + 1, 12 * TILE + r * 16 + 1, 14, 14, 3); g.fill();
+  }
+  g.fillStyle = '#1e3c2a'; g.fillRect(14 * TILE - 12, 12 * TILE, 10, 7 * TILE);
+  // fence
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+    if (G[r][c] !== 'F') continue;
+    const x = c * TILE, y = r * TILE;
+    g.fillStyle = '#14281c'; g.fillRect(x, y, TILE, TILE);
+    g.fillStyle = '#6f553a';
+    if (r === 0 || r === ROWS - 1) {
+      g.fillRect(x, y + 10, TILE, 4); g.fillRect(x, y + 20, TILE, 4);
+      g.fillStyle = '#8a6b49';
+      for (let i = 0; i < 4; i++) g.fillRect(x + 2 + i * 8, y + 5, 5, 23);
+    } else {
+      g.fillRect(x + 10, y, 4, TILE); g.fillRect(x + 20, y, 4, TILE);
+      g.fillStyle = '#8a6b49';
+      for (let i = 0; i < 4; i++) g.fillRect(x + 5, y + 2 + i * 8, 23, 5);
+    }
+  }
+  // gate at the bottom of the path
+  g.fillStyle = '#a58258'; g.fillRect(14 * TILE, 19 * TILE + 4, 64, 24);
+  g.fillStyle = '#6f553a'; g.fillRect(14 * TILE, 19 * TILE + 14, 64, 4); g.fillRect(14 * TILE + 31, 19 * TILE + 4, 2, 24);
+
+  // ---- the house
+  const hx = HOUSE.c0 * TILE, hy = HOUSE.r0 * TILE, hw = (HOUSE.c1 - HOUSE.c0 + 1) * TILE, hh = (HOUSE.r1 - HOUSE.r0 + 1) * TILE;
+  const roofH = 144, wallY = hy + roofH, wallH = hh - roofH;
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(hx + 10, hy + 14, hw, hh);
+  // front wall
+  g.fillStyle = '#8b8474'; g.fillRect(hx, wallY, hw, wallH);
+  g.fillStyle = 'rgba(0,0,0,0.12)';
+  for (let y = wallY + 10; y < hy + hh; y += 11) g.fillRect(hx, y, hw, 1);
+  g.fillStyle = '#6d6759'; g.fillRect(hx, wallY + 84, hw, 5);
+  g.fillStyle = '#5a5548'; g.fillRect(hx, hy + hh - 8, hw, 8);
+  // roof
+  g.fillStyle = '#4a2527'; g.fillRect(hx - 10, hy, hw + 20, roofH + 8);
+  for (let i = 0; i < roofH / 16; i++) {
+    g.fillStyle = i % 2 ? '#5c2f31' : '#542a2c'; g.fillRect(hx - 10, hy + i * 16, hw + 20, 15);
+    g.fillStyle = 'rgba(0,0,0,0.25)';
+    for (let x = hx - 10 + (i % 2 ? 12 : 0); x < hx + hw + 10; x += 24) g.fillRect(x, hy + i * 16, 1, 15);
+  }
+  g.fillStyle = '#2f1718'; g.fillRect(hx - 10, hy + roofH, hw + 20, 8);
+  g.fillStyle = '#6e3a3c'; g.fillRect(hx - 10, hy, hw + 20, 4);
+  // chimney
+  g.fillStyle = '#3b3233'; g.fillRect(hx + 430, hy + 18, 40, 46);
+  g.fillStyle = '#5a4c4d'; g.fillRect(hx + 426, hy + 14, 48, 10);
+  g.fillStyle = '#17110f'; g.fillRect(hx + 438, hy + 16, 24, 6);
+  // windows
+  const win = (x, y, w, h, glow) => {
+    g.fillStyle = '#d7cfba'; g.fillRect(x - 4, y - 4, w + 8, h + 8);
+    g.fillStyle = glow || '#121827'; g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(170,200,255,0.12)'; g.fillRect(x, y, w, h / 3);
+    g.fillStyle = '#d7cfba'; g.fillRect(x + w / 2 - 1.5, y, 3, h); g.fillRect(x, y + h / 2 - 1.5, w, 3);
+    g.fillStyle = '#5a5548'; g.fillRect(x - 6, y + h + 4, w + 12, 4);
+  };
+  win(hx + 44, wallY + 20, 46, 46); win(hx + 152, wallY + 20, 46, 46, '#27402b');
+  win(hx + 378, wallY + 20, 46, 46); win(hx + 486, wallY + 20, 46, 46);
+  win(hx + 44, wallY + 108, 46, 44); win(hx + 152, wallY + 108, 46, 44);
+  win(hx + 378, wallY + 108, 46, 44); win(hx + 486, wallY + 108, 46, 44);
+  // door frame + porch step
+  g.fillStyle = '#d7cfba'; g.fillRect(14 * TILE - 7, 10 * TILE - 10, 78, 74);
+  g.fillStyle = '#0b0a10'; g.fillRect(14 * TILE, 10 * TILE - 3, 64, 67);
+  g.fillStyle = '#7c776c'; g.fillRect(14 * TILE - 14, 12 * TILE, 92, 9);
+  g.fillStyle = '#5f5b52'; g.fillRect(14 * TILE - 14, 12 * TILE + 9, 92, 3);
+  // porch lamp
+  g.fillStyle = '#2b2b2b'; g.fillRect(15 * TILE - 5, 10 * TILE - 26, 10, 12);
+  g.fillStyle = '#ffd98a'; g.fillRect(15 * TILE - 3, 10 * TILE - 23, 6, 7);
+
+  // trees
+  for (const [c, r] of TREES) {
+    const x = (c + 0.5) * TILE, y = (r + 0.5) * TILE;
+    g.fillStyle = 'rgba(0,0,0,0.3)'; circle(g, x + 5, y + 7, 21); g.fill();
+    g.fillStyle = '#17402a'; circle(g, x, y, 21); g.fill();
+    g.fillStyle = '#1f5636';
+    for (let i = 0; i < 5; i++) { circle(g, x + Math.cos(i * 1.26 + c) * 10, y + Math.sin(i * 1.26 + c) * 10, 10); g.fill(); }
+    g.fillStyle = '#2b6d45'; circle(g, x - 5, y - 6, 8); g.fill();
+  }
+}
+
+areas.outside.layer = makeLayer(drawOutside);
+areas.f1.layer = makeLayer(g => drawInterior(g, areas.f1));
+areas.f2.layer = makeLayer(g => drawInterior(g, areas.f2));
+
+// ============================================================
+//  Dynamic drawing
+// ============================================================
+function drawFrontDoor() {
+  const x = 14 * TILE, y = 10 * TILE - 3, h = 67, p = door.open;
+  if (p > 0) {
+    const gr = ctx.createLinearGradient(0, y, 0, y + h);
+    gr.addColorStop(0, '#0b0a10'); gr.addColorStop(1, '#3d2c1c');
+    ctx.fillStyle = gr; ctx.fillRect(x, y, 64, h);
+  }
+  const w = 32 * (1 - p * 0.82);
+  for (const side of [0, 1]) {
+    const dx = side ? x + 64 - w : x;
+    ctx.fillStyle = '#5b3920'; ctx.fillRect(dx, y, w, h);
+    ctx.fillStyle = '#74492a'; ctx.fillRect(dx + w * 0.16, y + 7, w * 0.68, 22); ctx.fillRect(dx + w * 0.16, y + 36, w * 0.68, 24);
+    ctx.fillStyle = '#e3bf63'; circle(ctx, side ? dx + w * 0.16 : dx + w * 0.84, y + 34, 2.4); ctx.fill();
+  }
+  if (p === 0) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(x + 31.5, y, 1, h); }
+}
+
+function drawLootIcon(g, id, cx, cy, s) {
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  if (id === 1) {
+    g.fillStyle = '#bfe3ea'; rr(g, -7, -7, 14, 16, 4); g.fill();
+    g.fillStyle = '#3f9b57'; g.fillRect(-5, -1, 10, 8);
+    g.fillStyle = '#d7f2c9'; g.fillRect(-2, 1, 4, 4);
+    g.fillStyle = '#c0392b'; g.fillRect(-6, -10, 12, 4);
+  } else if (id === 2) {
+    g.fillStyle = '#2b2f3a'; rr(g, -9, -9, 18, 12, 2); g.fill();
+    g.fillStyle = '#5ec8ff'; g.fillRect(-7, -7, 14, 8);
+    g.fillStyle = '#9aa1b0'; rr(g, -11, 3, 22, 5, 2); g.fill();
+  } else if (id === 3) {
+    g.fillStyle = '#6d3691'; rr(g, -9, -2, 18, 10, 2); g.fill();
+    g.fillStyle = '#8f4fb8'; g.fillRect(-9, -2, 18, 3);
+    g.fillStyle = '#e3bf63'; g.fillRect(-1.5, 0, 3, 4);
+    g.fillStyle = '#7df9ff'; g.beginPath(); g.moveTo(0, -11); g.lineTo(5, -6); g.lineTo(0, -1); g.lineTo(-5, -6); g.closePath(); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(-1, -8, 2, 2);
+  } else {
+    g.fillStyle = '#59606e'; rr(g, -10, -10, 20, 20, 3); g.fill();
+    g.fillStyle = '#737b8b'; rr(g, -7, -7, 14, 14, 2); g.fill();
+    g.fillStyle = '#d5dae4'; circle(g, -1, 0, 4); g.fill();
+    g.fillStyle = '#3a3f4a'; circle(g, -1, 0, 1.6); g.fill();
+    g.fillStyle = '#e3bf63'; g.fillRect(4, -3, 2, 6);
+  }
+  g.restore();
+}
+
+function drawLoot(L) {
+  const x0 = L.c * TILE, y0 = L.r * TILE;
+  // what it sits on
+  if (L.id === 1) { ctx.fillStyle = '#8f939c'; ctx.fillRect(x0, y0 + 1, TILE, TILE - 2); ctx.fillStyle = '#c9cdd6'; ctx.fillRect(x0, y0 + 3, TILE, TILE - 8); }
+  else if (L.id === 2) { ctx.fillStyle = '#5f3f24'; ctx.fillRect(x0, y0 + 2, TILE, TILE - 4); ctx.fillStyle = '#7d5532'; ctx.fillRect(x0, y0 + 4, TILE, TILE - 9); }
+  else if (L.id === 3) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(x0 + 4, y0 + 5, 28, 28); ctx.fillStyle = '#4e3520'; ctx.fillRect(x0 + 2, y0 + 2, 28, 28); ctx.fillStyle = '#6b4a2c'; ctx.fillRect(x0 + 4, y0 + 4, 24, 22); }
+  else {
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x0 + 3, y0 + 4, 30, 30);
+    ctx.fillStyle = '#3f4551'; rr(ctx, x0 + 1, y0 + 1, 30, 30, 3); ctx.fill();
+    if (L.stolen) {
+      ctx.fillStyle = '#0c0d12'; ctx.fillRect(x0 + 5, y0 + 5, 22, 22);
+      ctx.fillStyle = '#59606e'; ctx.fillRect(x0 + 25, y0 + 3, 5, 26);
+      return;
+    }
+  }
+  if (L.stolen) return;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 4 + L.id);
+  const gr = ctx.createRadialGradient(L.x, L.y, 2, L.x, L.y, 30);
+  gr.addColorStop(0, `rgba(255,214,90,${0.5 + pulse * 0.25})`); gr.addColorStop(1, 'rgba(255,214,90,0)');
+  ctx.fillStyle = gr; circle(ctx, L.x, L.y, 30); ctx.fill();
+  drawLootIcon(ctx, L.id, L.x, L.y, L.id === 4 ? 1.35 : 1.1);
+}
+
+function drawCone(area, z) {
+  const chase = z.state === 'chase', range = chase ? 150 : VIEW_RANGE, half = VIEW_CONE / 2, N = 22;
+  ctx.beginPath(); ctx.moveTo(z.x, z.y);
+  for (let i = 0; i <= N; i++) {
+    const a = z.ang - half + (i / N) * 2 * half, ca = Math.cos(a), sa = Math.sin(a);
+    let d = 0;
+    while (d < range) {
+      d += 6;
+      if (opaqueAt(area, Math.floor((z.x + ca * d) / TILE), Math.floor((z.y + sa * d) / TILE))) break;
+    }
+    ctx.lineTo(z.x + ca * d, z.y + sa * d);
+  }
+  ctx.closePath();
+  ctx.fillStyle = chase ? 'rgba(255,70,60,0.16)' : 'rgba(255,232,130,0.15)';
+  ctx.fill();
+}
+
+function drawZombie(z) {
+  const wob = Math.sin(z.phase * (z.state === 'chase' ? 9 : 4.5));
+  ctx.save(); ctx.translate(z.x, z.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(2, 4, 12, 10, 0, 0, 7); ctx.fill();
+  ctx.rotate(z.ang + wob * 0.12);
+  const white = z.hurtT > 0;
+  // arms reaching forward
+  ctx.fillStyle = white ? '#fff' : '#86a868';
+  ctx.fillRect(3, -9 + wob * 1.5, 13, 4); ctx.fillRect(3, 5 - wob * 1.5, 13, 4);
+  // body
+  ctx.fillStyle = white ? '#fff' : '#4d4560';
+  ctx.beginPath(); ctx.ellipse(0, 0, 8, 11, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = white ? '#fff' : '#3a334a'; ctx.fillRect(-6, -2, 5, 6);
+  // head
+  ctx.fillStyle = white ? '#fff' : '#93b572'; circle(ctx, 3, 0, 6.5); ctx.fill();
+  ctx.fillStyle = white ? '#fff' : '#6c8a52'; circle(ctx, 1, 3, 2); ctx.fill();
+  ctx.fillStyle = z.state === 'chase' ? '#ff3b30' : '#1c1c1c';
+  circle(ctx, 6.5, -2.6, 1.6); ctx.fill(); circle(ctx, 6.5, 2.6, 1.6); ctx.fill();
+  ctx.restore();
+}
+
+function drawPlayer() {
+  if (player.inv > 0 && Math.floor(player.inv * 14) % 2 === 0) return;
+  const step = player.moving ? Math.sin(player.walk) * 4 : 0;
+  ctx.save(); ctx.translate(player.x, player.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(2, 4, 11, 9, 0, 0, 7); ctx.fill();
+  ctx.rotate(player.beam);
+  // shoes
+  ctx.fillStyle = '#15151a';
+  ctx.beginPath(); ctx.ellipse(step, -5, 4.5, 3, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-step, 5, 4.5, 3, 0, 0, 7); ctx.fill();
+  // loot sack grows with each robbery
+  if (lootCount > 0) {
+    ctx.fillStyle = '#b79a5c'; circle(ctx, -10, 0, 4.5 + lootCount * 1.3); ctx.fill();
+    ctx.fillStyle = '#8c7340'; circle(ctx, -6, 0, 2.2); ctx.fill();
+  }
+  // gun
+  ctx.fillStyle = '#2a2d34'; ctx.fillRect(5, 1.5, 15, 4);
+  ctx.fillStyle = '#4a4f5a'; ctx.fillRect(15, 2, 5, 3);
+  if (player.flash > 0) {
+    ctx.fillStyle = '#fff3b0'; ctx.beginPath();
+    ctx.moveTo(20, 3.5); ctx.lineTo(31, -2); ctx.lineTo(35, 3.5); ctx.lineTo(31, 9); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff9b2f'; circle(ctx, 24, 3.5, 3.5); ctx.fill();
+  }
+  // striped robber shirt
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(0, 0, 7.5, 10.5, 0, 0, 7); ctx.clip();
+  ctx.fillStyle = '#ecebe6'; ctx.fillRect(-9, -12, 18, 24);
+  ctx.fillStyle = '#1b1c22';
+  for (let i = -12; i < 12; i += 6) ctx.fillRect(-9, i, 18, 3);
+  ctx.restore();
+  // hand on the gun
+  ctx.fillStyle = '#e2b48c'; circle(ctx, 8, 3.5, 2.6); ctx.fill();
+  // head, beanie and mask
+  ctx.fillStyle = '#e2b48c'; circle(ctx, 1, 0, 6); ctx.fill();
+  ctx.fillStyle = '#1b1c22'; ctx.beginPath(); ctx.arc(1, 0, 6.3, Math.PI * 0.5, Math.PI * 1.5); ctx.closePath(); ctx.fill();
+  ctx.fillRect(2.5, -6, 2.6, 12);
+  ctx.restore();
+}
+
+// --- darkness with a flashlight
+const darkC = document.createElement('canvas');
+darkC.width = W; darkC.height = H;
+const dg = darkC.getContext('2d');
+function hole(x, y, r, strength = 1) {
+  const gr = dg.createRadialGradient(x, y, r * 0.15, x, y, r);
+  gr.addColorStop(0, `rgba(0,0,0,${strength})`); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  dg.fillStyle = gr; circle(dg, x, y, r); dg.fill();
+}
+function drawDarkness() {
+  const out = cur === 'outside';
+  dg.globalCompositeOperation = 'source-over';
+  dg.clearRect(0, 0, W, H);
+  dg.fillStyle = out ? 'rgba(5,9,28,0.5)' : 'rgba(5,5,18,0.6)';
+  dg.fillRect(0, 0, W, H);
+  dg.globalCompositeOperation = 'destination-out';
+  hole(player.x, player.y, player.flash > 0 ? 230 : 135);
+  const gr = dg.createRadialGradient(player.x, player.y, 12, player.x, player.y, 330);
+  gr.addColorStop(0, 'rgba(0,0,0,0.95)'); gr.addColorStop(0.7, 'rgba(0,0,0,0.5)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  dg.fillStyle = gr; dg.beginPath(); dg.moveTo(player.x, player.y);
+  dg.arc(player.x, player.y, 330, player.beam - 0.5, player.beam + 0.5); dg.closePath(); dg.fill();
+  if (out) hole(15 * TILE, 11 * TILE, 120, 0.85);
+  else for (const L of loots) if (!L.stolen && L.area === cur) hole(L.x, L.y, 46, 0.7);
+  ctx.drawImage(darkC, 0, 0, W, H);
+}
+
+function heart(g, x, y, s, fill) {
+  g.beginPath();
+  g.moveTo(x, y + s * 0.3);
+  g.bezierCurveTo(x, y - s * 0.3, x - s, y - s * 0.3, x - s, y + s * 0.3);
+  g.bezierCurveTo(x - s, y + s * 0.8, x, y + s * 1.1, x, y + s * 1.4);
+  g.bezierCurveTo(x, y + s * 1.1, x + s, y + s * 0.8, x + s, y + s * 0.3);
+  g.bezierCurveTo(x + s, y - s * 0.3, x, y - s * 0.3, x, y + s * 0.3);
+  g.fillStyle = fill; g.fill();
+}
+
+function objective() {
+  if (hint) return hint.text;
+  if (cur === 'outside') return door.open < 1 ? 'Walk up to the front door to open it' : 'Go inside the house';
+  if (lootCount >= 4) return 'All 4 robberies done — get out through the front door!';
+  const n = 4 - lootCount;
+  return `Rob the house — ${n} robber${n === 1 ? 'y' : 'ies'} to go`;
+}
+
+function drawHUD() {
+  // hearts
+  ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, 12, 10, 104, 34, 8); ctx.fill();
+  for (let i = 0; i < 3; i++) heart(ctx, 34 + i * 30, 17, 9.5, i < player.hp ? '#e5484d' : '#3a3340');
+  // area name
+  ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, W / 2 - 86, 10, 172, 34, 8); ctx.fill();
+  label(ctx, areas[cur].name, W / 2, 28, 15, '#e9e6f5');
+  // robberies
+  ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, W - 292, 10, 280, 34, 8); ctx.fill();
+  label(ctx, `ROBBERIES ${lootCount}/4`, W - 280, 28, 14, '#ffe27a', 'left');
+  for (let i = 0; i < 4; i++) {
+    const x = W - 136 + i * 31, L = loots[i];
+    ctx.fillStyle = L.stolen ? 'rgba(255,214,90,0.22)' : 'rgba(255,255,255,0.07)';
+    rr(ctx, x, 14, 26, 26, 5); ctx.fill();
+    ctx.globalAlpha = L.stolen ? 1 : 0.22;
+    drawLootIcon(ctx, L.id, x + 13, 28, 0.85);
+    ctx.globalAlpha = 1;
+  }
+  // objective line
+  const txt = objective();
+  ctx.font = `bold 15px ${UI_FONT}`;
+  const tw = ctx.measureText(txt).width + 34;
+  ctx.fillStyle = 'rgba(8,8,16,0.78)'; rr(ctx, W / 2 - tw / 2, H - 46, tw, 32, 16); ctx.fill();
+  label(ctx, txt, W / 2, H - 29.5, 15, lootCount >= 4 ? '#8dffa0' : '#f3f0ff');
+  label(ctx, 'ARROWS move   SPACE shoot', 14, H - 14, 11, 'rgba(255,255,255,0.45)', 'left', UI_FONT, 'normal');
+}
+
+function drawWorld() {
+  const area = areas[cur];
+  ctx.drawImage(area.layer, 0, 0, W, H);
+  if (cur === 'outside') drawFrontDoor();
+  for (const d of area.decals) { ctx.fillStyle = d.color; circle(ctx, d.x, d.y, d.r); ctx.fill(); }
+  for (const L of loots) if (L.area === cur) drawLoot(L);
+  // exit arrow once everything is stolen
+  if (cur === 'f1' && lootCount >= 4) {
+    const b = Math.sin(time * 6) * 4;
+    ctx.fillStyle = '#8dffa0'; ctx.beginPath();
+    ctx.moveTo(15 * TILE, 19 * TILE - 6 + b); ctx.lineTo(15 * TILE - 12, 19 * TILE - 22 + b); ctx.lineTo(15 * TILE + 12, 19 * TILE - 22 + b);
+    ctx.closePath(); ctx.fill();
+  }
+  for (const z of area.zombies) if (!z.dead) drawCone(area, z);
+  const ents = area.zombies.filter(z => !z.dead).map(z => ({ y: z.y, draw: () => drawZombie(z) }));
+  ents.push({ y: player.y, draw: drawPlayer });
+  ents.sort((a, b) => a.y - b.y).forEach(e => e.draw());
+  ctx.fillStyle = '#ffe9a8';
+  for (const b of bullets) {
+    ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
+    ctx.fillRect(-7, -1.5, 10, 3); ctx.restore();
+  }
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / p.max * 1.6));
+    ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+  }
+  ctx.globalAlpha = 1;
+  drawDarkness();
+
+  // things that should stay readable in the dark
+  for (const z of area.zombies) {
+    if (z.dead) continue;
+    if (z.hp < Z_HP) {
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(z.x - 13, z.y - 22, 26, 4);
+      ctx.fillStyle = '#7ddc5a'; ctx.fillRect(z.x - 12, z.y - 21, 24 * z.hp / Z_HP, 2);
+    }
+    if (z.alertT > 0) label(ctx, '!', z.x, z.y - 30 - Math.sin(z.alertT * 12) * 2, 22, '#ff4a40', 'center', TITLE_FONT, 'normal');
+    else if (z.confusedT > 0) label(ctx, '?', z.x, z.y - 30, 20, '#ffe27a', 'center', TITLE_FONT, 'normal');
+  }
+  for (const L of loots) {
+    if (L.area !== cur || L.stolen || L.progress <= 0) continue;
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    circle(ctx, L.x, L.y, 23); ctx.stroke();
+    ctx.strokeStyle = '#ffe27a'; ctx.beginPath();
+    ctx.arc(L.x, L.y, 23, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, L.progress)); ctx.stroke();
+    label(ctx, 'ROBBING…', L.x, L.y - 36, 12, '#ffe27a');
+  }
+  for (const f of floaters) {
+    ctx.globalAlpha = Math.max(0, 1 - f.t / 1.6);
+    ctx.font = `bold 15px ${UI_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.8)'; ctx.strokeText(f.text, f.x, f.y);
+    ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function bigText(str, y, size, color) {
+  ctx.font = `${size}px ${TITLE_FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(4, size / 9); ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineJoin = 'round';
+  ctx.strokeText(str, W / 2, y);
+  ctx.fillStyle = color; ctx.fillText(str, W / 2, y);
+}
+
+function render() {
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (shake > 0 && state === 'play') ctx.translate(rand(-1, 1) * shake * 5, rand(-1, 1) * shake * 5);
+  drawWorld();
+  ctx.restore();
+
+  if (state === 'play') drawHUD();
+  if (trans) {
+    ctx.fillStyle = `rgba(0,0,0,${trans.t < 1 ? trans.t : Math.max(0, 2 - trans.t)})`;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  if (state === 'title') {
+    ctx.fillStyle = 'rgba(4,5,14,0.72)'; ctx.fillRect(0, 0, W, H);
+    bigText('NIGHT HEIST', 190, 96, '#ffe27a');
+    label(ctx, 'LEVEL 1', W / 2, 262, 22, '#c9c4e0');
+    label(ctx, 'ARROW KEYS  —  move          SPACE  —  shoot', W / 2, 340, 19, '#ffffff');
+    label(ctx, 'Open the front door, do 4 robberies across both floors, then get back out.', W / 2, 384, 16, '#c9c4e0', 'center', UI_FONT, 'normal');
+    label(ctx, 'Three zombies live here. Stay out of their sight — gunshots draw them to you.', W / 2, 410, 16, '#c9c4e0', 'center', UI_FONT, 'normal');
+    if (Math.floor(time * 2) % 2 === 0) label(ctx, 'PRESS SPACE TO START', W / 2, 490, 24, '#8dffa0');
+  } else if (state === 'dead') {
+    ctx.fillStyle = `rgba(90,0,8,${Math.min(0.72, deadT * 1.2)})`; ctx.fillRect(0, 0, W, H);
+    bigText('THE ZOMBIES GOT YOU', 280, 76, '#ffffff');
+    if (deadT > 0.8) label(ctx, 'PRESS SPACE TO TRY AGAIN', W / 2, 370, 22, '#ffd0d0');
+  } else if (state === 'won') {
+    const a = Math.min(1, winT / 0.6);
+    ctx.fillStyle = `rgba(4,5,14,${0.7 * a})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = a;
+    bigText('FIRST LEVEL COMPLETE', H / 2, 86, '#ffe27a');
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ============================================================
+//  Input + main loop
+// ============================================================
+addEventListener('keydown', e => {
+  const k = e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space' ? 'Space' : e.key;
+  if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
+  initAudio();
+  if (k === 'Space' && !e.repeat) {
+    if (state === 'title') { state = 'play'; player.cool = 0.4; }
+    else if (state === 'dead' && deadT > 0.8) { reset(); state = 'play'; }
+  }
+  keys[k] = true;
+});
+addEventListener('keyup', e => {
+  const k = e.key === ' ' || e.key === 'Spacebar' || e.code === 'Space' ? 'Space' : e.key;
+  keys[k] = false;
+});
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+reset();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.033, (now - last) / 1000);
+  last = now;
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// small hook for testing from the console
+window.__game = {
+  get state() { return state; }, get cur() { return cur; }, get player() { return player; },
+  get loots() { return loots; }, get lootCount() { return lootCount; }, get door() { return door; },
+  get trans() { return trans; }, areas, keys, update, render,
+};
+</script>
+</body>
+</html>
