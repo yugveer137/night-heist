@@ -120,9 +120,9 @@ const toGrid = rows => rows.map(s => {
 });
 
 const areas = {
-  outside: { id: 'outside', name: 'FRONT YARD',   grid: buildOutsideGrid(), zombies: [], decals: [], corpses: [] },
-  f1:      { id: 'f1',      name: 'GROUND FLOOR', grid: toGrid(GROUND),     zombies: [], decals: [], corpses: [] },
-  f2:      { id: 'f2',      name: 'UPSTAIRS',     grid: toGrid(UPSTAIRS),   zombies: [], decals: [], corpses: [] },
+  outside: { id: 'outside', name: 'FRONT YARD',   grid: buildOutsideGrid(), cops: [], decals: [], corpses: [] },
+  f1:      { id: 'f1',      name: 'GROUND FLOOR', grid: toGrid(GROUND),     cops: [], decals: [], corpses: [] },
+  f2:      { id: 'f2',      name: 'UPSTAIRS',     grid: toGrid(UPSTAIRS),   cops: [], decals: [], corpses: [] },
 };
 
 const SOLID  = new Set(['#','K','T','C','t','b','B','P','d','W','A','1','2','3','4','H','F','Y']);
@@ -207,7 +207,7 @@ function lineOfSight(area, x0, y0, x1, y1) {
   }
   return true;
 }
-// Flood-fill distances from a target tile, used by zombies to path around walls.
+// Flood-fill distances from a target tile, used by cops to path around walls.
 function distField(area, tc, tr) {
   const d = new Int16Array(COLS * ROWS).fill(-1);
   const q = [tc, tr];
@@ -257,14 +257,14 @@ function noise(dur, vol, freq) {
 const sfx = {
   shot()  { noise(0.13, 0.3, 2200); tone(190, 0.09, 'square', 0.07, 55); },
   hit()   { noise(0.08, 0.18, 700); },
-  kill()  { tone(160, 0.45, 'sawtooth', 0.1, 40); noise(0.25, 0.15, 400); },
-  alert() { tone(150, 0.4, 'sawtooth', 0.08, 85); },
-  groan() { tone(rand(70, 100), 0.6, 'sawtooth', 0.03, 55); },
+  kill()  { tone(140, 0.3, 'sine', 0.14, 50); noise(0.18, 0.12, 300); },
+  alert() { tone(1900, 0.12, 'square', 0.05, 2300); tone(1900, 0.22, 'square', 0.05, 2300, 0.15); },
+  radio() { noise(0.09, 0.04, 3200); tone(rand(700, 1100), 0.05, 'square', 0.015); },
   hurt()  { tone(240, 0.25, 'square', 0.12, 70); },
   loot()  { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'triangle', 0.13, null, i * 0.07)); },
   door()  { tone(110, 0.45, 'sawtooth', 0.05, 230); },
   step()  { tone(300, 0.12, 'triangle', 0.05, 180); tone(240, 0.12, 'triangle', 0.05, 140, 0.12); },
-  die()   { tone(300, 0.9, 'sawtooth', 0.12, 40); },
+  die()   { for (let i = 0; i < 3; i++) { tone(600, 0.3, 'sawtooth', 0.07, 900, i * 0.6); tone(900, 0.3, 'sawtooth', 0.07, 600, i * 0.6 + 0.3); } },
   win()   { [392, 523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.3, 'triangle', 0.14, null, i * 0.12)); },
 };
 
@@ -277,11 +277,11 @@ let player, door, loots, lootCount, bullets, particles, floaters, trans, hint, s
 let time = 0, winT = 0, deadT = 0;
 const keys = {};
 
-function makeZombie(c, r, patrol) {
+function makeCop(c, r, patrol) {
   return {
     x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, hp: Z_HP, ang: Math.PI, lookBase: Math.PI,
     state: 'patrol', patrol, pi: 0, wait: 0, lost: 0, field: null, fieldT: 0, fieldKey: '',
-    alertT: 0, confusedT: 0, hurtT: 0, dead: false, phase: rand(6), groanT: rand(2, 6), moving: false,
+    alertT: 0, confusedT: 0, hurtT: 0, dead: false, phase: rand(6), radioT: rand(2, 6), moving: false,
   };
 }
 
@@ -292,13 +292,13 @@ function reset() {
     hp: 3, inv: 0, hurt: 0, cool: 0.4, flash: 0, recoil: 0, walk: 0, moving: false, kx: 0, ky: 0,
   };
   door = { open: 0, opening: false };
-  areas.outside.zombies = [];
-  areas.f1.zombies = [
-    makeZombie(22, 9, [[3, 9], [15, 9], [15, 5], [11, 2], [18, 6], [15, 9], [26, 10]]),
+  areas.outside.cops = [];
+  areas.f1.cops = [
+    makeCop(22, 9, [[3, 9], [15, 9], [15, 5], [11, 2], [18, 6], [15, 9], [26, 10]]),
   ];
-  areas.f2.zombies = [
-    makeZombie(5, 9, [[2, 10], [27, 9], [14, 10]]),
-    makeZombie(24, 16, [[22, 13], [27, 17], [22, 17], [27, 12]]),
+  areas.f2.cops = [
+    makeCop(5, 9, [[2, 10], [27, 9], [14, 10]]),
+    makeCop(24, 16, [[22, 13], [27, 17], [22, 17], [27, 12]]),
   ];
   for (const k in areas) { areas[k].decals = []; areas[k].corpses = []; }
   loots = [];
@@ -346,7 +346,7 @@ function update(dt) {
     trans.t += dt / 0.32;
     if (trans.t >= 1 && !trans.swapped) {
       trans.swapped = true;
-      for (const z of areas[cur].zombies) if (!z.dead && z.state === 'chase') { z.state = 'patrol'; z.wait = 1; z.lookBase = z.ang; }
+      for (const z of areas[cur].cops) if (!z.dead && z.state === 'chase') { z.state = 'patrol'; z.wait = 1; z.lookBase = z.ang; }
       cur = trans.to;
       player.x = trans.x; player.y = trans.y; player.ang = trans.ang; player.turnV = 0;
       player.fx = Math.cos(player.ang); player.fy = Math.sin(player.ang);
@@ -361,8 +361,8 @@ function update(dt) {
   if (trans || state !== 'play') return;
   updateRobbing(dt);
   const area = areas[cur];
-  for (const z of area.zombies) updateZombie(area, z, dt);
-  separateZombies(area);
+  for (const z of area.cops) updateCop(area, z, dt);
+  separateCops(area);
   updateBullets(area, dt);
   for (const f of floaters) f.t += dt;
   floaters = floaters.filter(f => f.t < 2);
@@ -386,7 +386,7 @@ function updatePlayer(dt) {
   player.flash = Math.max(0, player.flash - dt);
   player.recoil = Math.max(0, player.recoil - dt * 7);
 
-  // knockback from zombie hits
+  // knockback from cop hits
   dx += player.kx * dt; dy += player.ky * dt;
   const damp = Math.pow(0.0015, dt);
   player.kx *= damp; player.ky *= damp;
@@ -407,15 +407,15 @@ function updatePlayer(dt) {
       vx: player.fx * BULLET_SPEED, vy: player.fy * BULLET_SPEED, life: 1.2,
     });
     sfx.shot(); shake = Math.max(shake, 0.25);
-    for (const z of area.zombies)
-      if (!z.dead && Math.hypot(z.x - player.x, z.y - player.y) < SHOT_NOISE) alertZombie(z);
+    for (const z of area.cops)
+      if (!z.dead && Math.hypot(z.x - player.x, z.y - player.y) < SHOT_NOISE) alertCop(z);
   }
 
   // doors and stairs
   const t = tileAt(area, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
   if (cur === 'outside' && t === 'D') {
     goTo('f1', 15 * TILE, 18.4 * TILE, -Math.PI / 2, () => {
-      if (lootCount === 0) say('Sneak past the zombies or shoot them. Stand next to glowing things to rob them.', 7);
+      if (lootCount === 0) say('Sneak past the police or shoot them. Stand next to glowing things to rob them.', 7);
     });
   } else if (t === 'E') {
     const done = lootCount >= 4;
@@ -455,7 +455,7 @@ function updateRobbing(dt) {
   }
 }
 
-function alertZombie(z) {
+function alertCop(z) {
   if (z.dead) return;
   z.lost = 0;
   if (z.state === 'chase') return;
@@ -463,7 +463,7 @@ function alertZombie(z) {
   sfx.alert();
 }
 
-function zombieSees(area, z, dx, dy, dist) {
+function copSees(area, z, dx, dy, dist) {
   if (dist < 50) return lineOfSight(area, z.x, z.y, player.x, player.y);
   if (z.state === 'chase') return dist < 320 && lineOfSight(area, z.x, z.y, player.x, player.y);
   if (dist > VIEW_RANGE) return false;
@@ -471,26 +471,26 @@ function zombieSees(area, z, dx, dy, dist) {
   return lineOfSight(area, z.x, z.y, player.x, player.y);
 }
 
-function updateZombie(area, z, dt) {
+function updateCop(area, z, dt) {
   if (z.dead) return;
   z.phase += dt;
   z.moving = false;
   z.hurtT = Math.max(0, z.hurtT - dt);
   z.alertT = Math.max(0, z.alertT - dt);
   z.confusedT = Math.max(0, z.confusedT - dt);
-  z.groanT -= dt;
-  if (z.groanT <= 0) { z.groanT = rand(4, 9); sfx.groan(); }
+  z.radioT -= dt;
+  if (z.radioT <= 0) { z.radioT = rand(4, 9); sfx.radio(); }
 
   const dx = player.x - z.x, dy = player.y - z.y, dist = Math.hypot(dx, dy);
-  const sees = zombieSees(area, z, dx, dy, dist);
-  if (z.state === 'patrol') { if (sees) alertZombie(z); }
+  const sees = copSees(area, z, dx, dy, dist);
+  if (z.state === 'patrol') { if (sees) alertCop(z); }
   else if (sees) z.lost = 0;
   else {
     z.lost += dt;
     if (z.lost > 4) { z.state = 'patrol'; z.wait = 2; z.lookBase = z.ang; z.confusedT = 2; }
   }
 
-  // bite
+  // grabbed by an officer
   if (dist < 21 && player.inv <= 0) {
     player.hp--; player.inv = 1.3; player.hurt = 0.6;
     const l = dist || 1;
@@ -546,8 +546,8 @@ function updateZombie(area, z, dt) {
   }
 }
 
-function separateZombies(area) {
-  const zs = area.zombies.filter(z => !z.dead);
+function separateCops(area) {
+  const zs = area.cops.filter(z => !z.dead);
   for (let i = 0; i < zs.length; i++) for (let j = i + 1; j < zs.length; j++) {
     const a = zs[i], b = zs[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
     if (d < 22) {
@@ -568,20 +568,18 @@ function updateBullets(area, dt) {
         burst(b.x - b.vx * 0.004, b.y - b.vy * 0.004, 1.3, 7, '#ffe9a8', 10, 70, 0.02, 0.045, 0.1, 0.35);
         break;
       }
-      for (const z of area.zombies) {
+      for (const z of area.cops) {
         if (z.dead || Math.hypot(z.x - b.x, z.y - b.y) > 14) continue;
         b.dead = true;
         z.hp--; z.hurtT = 0.14;
         const l = Math.hypot(b.vx, b.vy);
         moveBody(area, z, b.vx / l * 7, b.vy / l * 7, ZH);
-        alertZombie(z);
-        burst(b.x, b.y, 1.25, 10, '#6fb548', 20, 90, 0.03, 0.07, 0.25, 0.6);
+        alertCop(z);
+        burst(b.x, b.y, 1.25, 8, '#dfe6ff', 20, 90, 0.02, 0.05, 0.2, 0.45);
         if (z.hp <= 0) {
           z.dead = true; sfx.kill(); shake = Math.max(shake, 0.5);
           area.corpses.push({ x: z.x, y: z.y, ang: z.ang + Math.PI });
-          for (let k = 0; k < 7; k++)
-            area.decals.push({ x: z.x + rand(-16, 16), y: z.y + rand(-16, 16), r: rand(5, 12), col: C(k % 2 ? '#35591f' : '#2a4619') });
-          burst(z.x, z.y, 1.0, 30, '#5d9c3c', 20, 130, 0.04, 0.1, 0.3, 0.9);
+          burst(z.x, z.y, 1.2, 16, '#ffe27a', 20, 110, 0.03, 0.07, 0.3, 0.8);
         } else sfx.hit();
         break;
       }
@@ -1054,22 +1052,46 @@ function project(x, y, z) {
 const dyn = new Batch(12000), fx = new Batch(1500), gun = new Batch(800);
 const WHITE = [1, 1, 1];
 
-function addZombie(z) {
-  const T = TF(z.x * U, 0, z.y * U, z.ang + Math.sin(z.phase * (z.state === 'chase' ? 9 : 4.5)) * 0.1);
-  const hit = z.hurtT > 0, k = hex => hit ? WHITE : C(hex), m = hit ? 9 : 0;
-  const sw = z.moving ? Math.sin(z.phase * (z.state === 'chase' ? 10 : 5)) * 0.13 : 0;
-  const bob = Math.sin(z.phase * 3) * 0.02;
-  dyn.box(-0.09 + sw, 0, -0.21, 0.09 + sw, 0.78, -0.04, k('#3a334a'), m, T);
-  dyn.box(-0.09 - sw, 0, 0.04, 0.09 - sw, 0.78, 0.21, k('#3a334a'), m, T);
-  dyn.box(-0.13, 0.78, -0.25, 0.13, 1.38, 0.25, k('#4d4560'), m, T);
-  dyn.box(-0.02, 1.12 + bob, -0.37, 0.55, 1.27 + bob, -0.25, k('#86a868'), m, T);
-  dyn.box(-0.02, 1.12 - bob, 0.25, 0.55, 1.27 - bob, 0.37, k('#86a868'), m, T);
-  dyn.box(-0.14, 1.4, -0.16, 0.16, 1.74, 0.16, k('#93b572'), m, T);
-  dyn.box(-0.15, 1.68, -0.17, 0.1, 1.78, 0.17, k('#3b4a2a'), m, T);
+function addCop(z) {
   const chase = z.state === 'chase';
-  dyn.box(0.16, 1.57, -0.11, 0.175, 1.64, -0.04, C(chase ? '#ff2a20' : '#141414'), chase ? 9 : 0, T);
-  dyn.box(0.16, 1.57, 0.04, 0.175, 1.64, 0.11, C(chase ? '#ff2a20' : '#141414'), chase ? 9 : 0, T);
-  dyn.box(0.16, 1.45, -0.08, 0.172, 1.5, 0.08, C('#2a1414'), 0, T);
+  const T = TF(z.x * U, 0, z.y * U, z.ang + Math.sin(z.phase * (chase ? 9 : 4.5)) * 0.04);
+  const hit = z.hurtT > 0, k = hex => hit ? WHITE : C(hex), m = hit ? 9 : 0;
+  const sw = z.moving ? Math.sin(z.phase * (chase ? 11 : 6)) * 0.13 : 0;
+  const navy = k('#1d2744'), shirt = k('#2a4a8f'), skin = k('#e0b48c'), black = k('#0c0c10'), gold = k('#f2c94c');
+  // legs and shoes
+  dyn.box(-0.09 + sw, 0.08, -0.21, 0.09 + sw, 0.8, -0.04, navy, m, T);
+  dyn.box(-0.09 - sw, 0.08, 0.04, 0.09 - sw, 0.8, 0.21, navy, m, T);
+  dyn.box(-0.09 + sw, 0, -0.21, 0.17 + sw, 0.08, -0.04, black, m, T);
+  dyn.box(-0.09 - sw, 0, 0.04, 0.17 - sw, 0.08, 0.21, black, m, T);
+  // shirt, belt, badge, tie
+  dyn.box(-0.13, 0.8, -0.25, 0.13, 1.38, 0.25, shirt, m, T);
+  dyn.box(-0.135, 0.8, -0.255, 0.135, 0.87, 0.255, black, m, T);
+  dyn.box(0.13, 1.16, -0.18, 0.142, 1.26, -0.09, gold, m, T);
+  dyn.box(0.13, 0.9, -0.025, 0.138, 1.36, 0.025, navy, m, T);
+  // left arm: hangs by his side on patrol, reaches out to grab you in a chase
+  if (chase) {
+    dyn.box(-0.02, 1.14, -0.37, 0.42, 1.28, -0.25, shirt, m, T);
+    dyn.box(0.42, 1.15, -0.36, 0.53, 1.27, -0.26, skin, m, T);
+  } else {
+    dyn.box(-0.07, 0.86, -0.37, 0.07, 1.36, -0.25, shirt, m, T);
+    dyn.box(-0.06, 0.76, -0.36, 0.06, 0.86, -0.26, skin, m, T);
+  }
+  // right arm holds the flashlight out in front
+  dyn.box(-0.02, 1.1, 0.25, 0.38, 1.24, 0.37, shirt, m, T);
+  dyn.box(0.38, 1.11, 0.26, 0.47, 1.23, 0.36, skin, m, T);
+  dyn.box(0.44, 1.13, 0.28, 0.66, 1.21, 0.34, black, m, T);
+  dyn.box(0.66, 1.135, 0.285, 0.672, 1.205, 0.335, C('#fff3b0'), 9, T);
+  // head, face, moustache
+  dyn.box(-0.14, 1.4, -0.16, 0.16, 1.72, 0.16, skin, m, T);
+  dyn.box(0.16, 1.58, -0.1, 0.172, 1.63, -0.05, C('#141414'), 0, T);
+  dyn.box(0.16, 1.58, 0.05, 0.172, 1.63, 0.1, C('#141414'), 0, T);
+  dyn.box(0.16, 1.5, -0.08, 0.176, 1.535, 0.08, C('#3a2a1c'), 0, T);
+  // cap with a peak and a badge
+  dyn.box(-0.16, 1.72, -0.18, 0.18, 1.83, 0.18, k('#16224a'), m, T);
+  dyn.box(0.18, 1.72, -0.15, 0.3, 1.745, 0.15, black, m, T);
+  dyn.box(0.18, 1.76, -0.04, 0.19, 1.81, 0.04, gold, m, T);
+  // red and blue light flashes on his cap while he is after you
+  if (chase) dyn.box(-0.05, 1.83, -0.05, 0.05, 1.9, 0.05, C(Math.floor(time * 6) % 2 ? '#2a6bff' : '#ff2a20'), 9, T);
 }
 
 function addLoot(L) {
@@ -1219,12 +1241,17 @@ function render3D() {
   for (const d of area.decals) dyn.box(d.x * U - d.r * U, 0.021, d.y * U - d.r * U, d.x * U + d.r * U, 0.03, d.y * U + d.r * U, d.col);
   for (const c of area.corpses) {
     const T = TF(c.x * U, 0, c.y * U, c.ang);
-    dyn.box(-0.55, 0.02, -0.25, 0.25, 0.22, 0.25, C('#4d4560'), 0, T);
-    dyn.box(-1.25, 0.02, -0.2, -0.55, 0.18, 0.2, C('#3a334a'), 0, T);
-    dyn.box(0.27, 0.02, -0.16, 0.6, 0.3, 0.16, C('#93b572'), 0, T);
-    dyn.box(0.0, 0.02, 0.25, 0.14, 0.14, 0.85, C('#86a868'), 0, T);
+    dyn.box(-0.55, 0.02, -0.25, 0.25, 0.22, 0.25, C('#2a4a8f'), 0, T);
+    dyn.box(-1.25, 0.02, -0.2, -0.55, 0.18, 0.2, C('#1d2744'), 0, T);
+    dyn.box(0.27, 0.02, -0.16, 0.6, 0.3, 0.16, C('#e0b48c'), 0, T);
+    dyn.box(0.0, 0.02, 0.25, 0.14, 0.14, 0.85, C('#2a4a8f'), 0, T);
+    dyn.box(0.7, 0.02, 0.2, 1.02, 0.13, 0.56, C('#16224a'), 0, T);          // his cap, knocked off
+    for (let i = 0; i < 3; i++) {
+      const a = time * 3 + i * 2.09, sx = 0.43 + Math.cos(a) * 0.24, sz = Math.sin(a) * 0.24;
+      dyn.box(sx - 0.035, 0.52, sz - 0.035, sx + 0.035, 0.59, sz + 0.035, C('#ffe27a'), 9, T);
+    }
   }
-  for (const z of area.zombies) if (!z.dead) { addZombie(z); if (!title) addCone(area, z); }
+  for (const z of area.cops) if (!z.dead) { addCop(z); if (!title) addCone(area, z); }
   for (const b of bullets) dyn.box(-0.28, -0.018, -0.018, 0.12, 0.018, 0.018, C('#ffe9a8'), 9, TF(b.x * U, 1.3, b.y * U, Math.atan2(b.vy, b.vx)));
   for (const p of particles) {
     const s = p.size * Math.min(1, p.life / p.max * 2.5), x = p.x * U, z = p.y * U;
@@ -1326,13 +1353,13 @@ function drawMinimap() {
   for (const L of loots) if (L.area === cur && !L.stolen) {
     ctx.fillStyle = '#ffd84a'; circle(ctx, L.x * k, L.y * k, 3 + Math.sin(time * 5 + L.id)); ctx.fill();
   }
-  for (const z of area.zombies) {
+  for (const z of area.cops) {
     if (z.dead) continue;
     const chase = z.state === 'chase';
     ctx.fillStyle = chase ? 'rgba(255,70,60,0.35)' : 'rgba(255,232,130,0.3)';
     ctx.beginPath(); ctx.moveTo(z.x * k, z.y * k);
     ctx.arc(z.x * k, z.y * k, (chase ? 110 : VIEW_RANGE) * k, z.ang - VIEW_CONE / 2, z.ang + VIEW_CONE / 2); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = chase ? '#ff4a40' : '#8fd45f'; circle(ctx, z.x * k, z.y * k, 3.2); ctx.fill();
+    ctx.fillStyle = chase ? '#ff4a40' : '#5aa0ff'; circle(ctx, z.x * k, z.y * k, 3.2); ctx.fill();
   }
   // you
   ctx.translate(player.x * k, player.y * k); ctx.rotate(player.ang);
@@ -1358,8 +1385,8 @@ function outlined(str, x, y, size, color) {
 
 function drawHUD() {
   const area = areas[cur];
-  // markers floating over zombies you can see
-  for (const z of area.zombies) {
+  // markers floating over cops you can see
+  for (const z of area.cops) {
     if (z.dead || !lineOfSight(area, player.x, player.y, z.x, z.y)) continue;
     const p = project(z.x * U, 1.95, z.y * U);
     if (!p) continue;
@@ -1450,11 +1477,11 @@ function render() {
     label(ctx, 'LEVEL 1', W / 2, 242, 22, '#e2def5');
     outlined('UP / DOWN  —  walk        LEFT / RIGHT  —  turn        SPACE  —  shoot', W / 2, 330, 19, '#ffffff');
     outlined('Open the front door, do 4 robberies across both floors, then get back out.', W / 2, 376, 16, '#e2def5');
-    outlined('Three zombies live here. Watch the map — gunshots draw them to you.', W / 2, 402, 16, '#e2def5');
+    outlined('Three police officers guard the house. Watch the map — gunshots bring them running.', W / 2, 402, 16, '#e2def5');
     if (Math.floor(time * 2) % 2 === 0) outlined('PRESS SPACE TO START', W / 2, 490, 26, '#8dffa0');
   } else if (state === 'dead') {
     ctx.fillStyle = `rgba(90,0,8,${Math.min(0.72, deadT * 1.2)})`; ctx.fillRect(0, 0, W, H);
-    bigText('THE ZOMBIES GOT YOU', 280, 76, '#ffffff');
+    bigText('THE POLICE CAUGHT YOU', 280, 76, '#ffffff');
     if (deadT > 0.8) label(ctx, 'PRESS SPACE TO TRY AGAIN', W / 2, 370, 22, '#ffd0d0');
   } else if (state === 'won') {
     const a = Math.min(1, winT / 0.6);
