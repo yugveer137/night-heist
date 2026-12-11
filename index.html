@@ -35,7 +35,9 @@ const gl = glc.getContext('webgl', { antialias: true, alpha: false }) ||
 
 const PLAYER_SPEED = 150, TURN_SPEED = 2.5, PH = 9;   // px/s, rad/s, half-size in px
 const ZH = 10;
-const Z_PATROL = 42, Z_CHASE = 88, Z_HP = 4;
+const Z_PATROL = 32, Z_CHASE = 55, Z_HP = 4;         // officers walk, they don't run
+const NOTICE_TIME = 1.1;                              // seconds an officer needs to be sure he saw you
+const COP_RANGE = 300, COP_FIRST_SHOT = 1.0, COP_RELOAD = 1.6, COP_BULLET = 230;
 const BULLET_SPEED = 560, SHOT_COOLDOWN = 0.28;
 const ROB_TIME = 1.4, ROB_RANGE = 46;
 const VIEW_RANGE = 215, VIEW_CONE = 1.75;
@@ -256,6 +258,7 @@ function noise(dur, vol, freq) {
 }
 const sfx = {
   shot()  { noise(0.13, 0.3, 2200); tone(190, 0.09, 'square', 0.07, 55); },
+  copShot() { noise(0.16, 0.22, 1200); tone(120, 0.12, 'square', 0.06, 45); },
   hit()   { noise(0.08, 0.18, 700); },
   kill()  { tone(140, 0.3, 'sine', 0.14, 50); noise(0.18, 0.12, 300); },
   alert() { tone(1900, 0.12, 'square', 0.05, 2300); tone(1900, 0.22, 'square', 0.05, 2300, 0.15); },
@@ -282,6 +285,7 @@ function makeCop(c, r, patrol) {
     x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, hp: Z_HP, ang: Math.PI, lookBase: Math.PI,
     state: 'patrol', patrol, pi: 0, wait: 0, lost: 0, field: null, fieldT: 0, fieldKey: '',
     alertT: 0, confusedT: 0, hurtT: 0, dead: false, phase: rand(6), radioT: rand(2, 6), moving: false,
+    sus: 0, aim: 0, flash: 0,
   };
 }
 
@@ -346,7 +350,7 @@ function update(dt) {
     trans.t += dt / 0.32;
     if (trans.t >= 1 && !trans.swapped) {
       trans.swapped = true;
-      for (const z of areas[cur].cops) if (!z.dead && z.state === 'chase') { z.state = 'patrol'; z.wait = 1; z.lookBase = z.ang; }
+      for (const z of areas[cur].cops) if (!z.dead) { z.sus = 0; if (z.state === 'chase') { z.state = 'patrol'; z.wait = 1; z.lookBase = z.ang; } }
       cur = trans.to;
       player.x = trans.x; player.y = trans.y; player.ang = trans.ang; player.turnV = 0;
       player.fx = Math.cos(player.ang); player.fy = Math.sin(player.ang);
@@ -386,7 +390,7 @@ function updatePlayer(dt) {
   player.flash = Math.max(0, player.flash - dt);
   player.recoil = Math.max(0, player.recoil - dt * 7);
 
-  // knockback from cop hits
+  // knockback from being shot
   dx += player.kx * dt; dy += player.ky * dt;
   const damp = Math.pow(0.0015, dt);
   player.kx *= damp; player.ky *= damp;
@@ -415,7 +419,7 @@ function updatePlayer(dt) {
   const t = tileAt(area, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
   if (cur === 'outside' && t === 'D') {
     goTo('f1', 15 * TILE, 18.4 * TILE, -Math.PI / 2, () => {
-      if (lootCount === 0) say('Sneak past the police or shoot them. Stand next to glowing things to rob them.', 7);
+      if (lootCount === 0) say('Stay out of the police flashlights or they will shoot. Stand next to glowing things to rob them.', 7);
     });
   } else if (t === 'E') {
     const done = lootCount >= 4;
@@ -459,7 +463,7 @@ function alertCop(z) {
   if (z.dead) return;
   z.lost = 0;
   if (z.state === 'chase') return;
-  z.state = 'chase'; z.alertT = 1; z.confusedT = 0; z.fieldT = 0;
+  z.state = 'chase'; z.alertT = 1; z.confusedT = 0; z.fieldT = 0; z.sus = 1; z.aim = COP_FIRST_SHOT;
   sfx.alert();
 }
 
@@ -469,6 +473,15 @@ function copSees(area, z, dx, dy, dist) {
   if (dist > VIEW_RANGE) return false;
   if (Math.abs(angDiff(Math.atan2(dy, dx), z.ang)) > VIEW_CONE / 2) return false;
   return lineOfSight(area, z.x, z.y, player.x, player.y);
+}
+
+// a clear shot needs a little room either side, so an officer steps fully
+// round a corner before firing instead of shooting into the edge of the wall
+function clearShot(area, x0, y0, x1, y1) {
+  const d = Math.hypot(x1 - x0, y1 - y0) || 1, ox = -(y1 - y0) / d * 6, oy = (x1 - x0) / d * 6;
+  return lineOfSight(area, x0, y0, x1, y1) &&
+    lineOfSight(area, x0 + ox, y0 + oy, x1 + ox, y1 + oy) &&
+    lineOfSight(area, x0 - ox, y0 - oy, x1 - ox, y1 - oy);
 }
 
 function updateCop(area, z, dt) {
@@ -482,21 +495,41 @@ function updateCop(area, z, dt) {
   if (z.radioT <= 0) { z.radioT = rand(4, 9); sfx.radio(); }
 
   const dx = player.x - z.x, dy = player.y - z.y, dist = Math.hypot(dx, dy);
-  const sees = copSees(area, z, dx, dy, dist);
-  if (z.state === 'patrol') { if (sees) alertCop(z); }
-  else if (sees) z.lost = 0;
+  const sees = copSees(area, z, dx, dy, dist), toPlayer = Math.atan2(dy, dx);
+  z.flash = Math.max(0, z.flash - dt);
+  if (z.state === 'patrol') {
+    if (sees) {
+      // he stops and peers at you; it takes a moment (less if you are close) before he is sure
+      z.sus += dt / (NOTICE_TIME * (0.45 + 0.55 * Math.min(1, dist / VIEW_RANGE)));
+      z.ang += angDiff(toPlayer, z.ang) * Math.min(1, dt * 3);
+      z.lookBase = z.ang;
+      if (z.sus >= 1) alertCop(z);
+      return;
+    }
+    z.sus = Math.max(0, z.sus - dt * 0.6);
+  } else if (sees) z.lost = 0;
   else {
     z.lost += dt;
-    if (z.lost > 4) { z.state = 'patrol'; z.wait = 2; z.lookBase = z.ang; z.confusedT = 2; }
+    if (z.lost > 4) { z.state = 'patrol'; z.sus = 0; z.wait = 2; z.lookBase = z.ang; z.confusedT = 2; }
   }
 
-  // grabbed by an officer
-  if (dist < 21 && player.inv <= 0) {
-    player.hp--; player.inv = 1.3; player.hurt = 0.6;
-    const l = dist || 1;
-    player.kx = dx / l * 420; player.ky = dy / l * 420;
-    shake = 1; sfx.hurt();
-    if (player.hp <= 0) { state = 'dead'; deadT = 0; sfx.die(); return; }
+  // officers don't grab you: they just stand in your way
+  if (dist < 20) { const l = dist || 1; moveBody(area, player, dx / l * (20 - dist), dy / l * (20 - dist), PH); }
+
+  // an alerted officer with a clear view stands still, aims and fires
+  if (z.state === 'chase') {
+    if (dist < COP_RANGE && clearShot(area, z.x, z.y, player.x, player.y)) {
+      z.ang += angDiff(toPlayer, z.ang) * Math.min(1, dt * 6);
+      z.aim -= dt;
+      if (z.aim <= 0 && Math.abs(angDiff(toPlayer, z.ang)) < 0.2) {
+        z.aim = COP_RELOAD; z.flash = 0.09;
+        const l = dist || 1;
+        bullets.push({ cop: true, x: z.x + dx / l * 16, y: z.y + dy / l * 16, vx: dx / l * COP_BULLET, vy: dy / l * COP_BULLET, life: 3 });
+        sfx.copShot();
+      }
+      return;
+    }
+    z.aim = Math.max(z.aim, 0.6);      // he has to line up again after you break his view
   }
 
   // choose where to go
@@ -567,6 +600,19 @@ function updateBullets(area, dt) {
         b.dead = true;
         burst(b.x - b.vx * 0.004, b.y - b.vy * 0.004, 1.3, 7, '#ffe9a8', 10, 70, 0.02, 0.045, 0.1, 0.35);
         break;
+      }
+      if (b.cop) {
+        if (Math.hypot(player.x - b.x, player.y - b.y) < 11) {
+          b.dead = true;
+          if (player.inv <= 0) {
+            player.hp--; player.inv = 1.0; player.hurt = 0.6;
+            const l = Math.hypot(b.vx, b.vy);
+            player.kx = b.vx / l * 160; player.ky = b.vy / l * 160;
+            shake = 1; sfx.hurt();
+            if (player.hp <= 0) { state = 'dead'; deadT = 0; sfx.die(); }
+          }
+        }
+        continue;
       }
       for (const z of area.cops) {
         if (z.dead || Math.hypot(z.x - b.x, z.y - b.y) > 14) continue;
@@ -1068,10 +1114,15 @@ function addCop(z) {
   dyn.box(-0.135, 0.8, -0.255, 0.135, 0.87, 0.255, black, m, T);
   dyn.box(0.13, 1.16, -0.18, 0.142, 1.26, -0.09, gold, m, T);
   dyn.box(0.13, 0.9, -0.025, 0.138, 1.36, 0.025, navy, m, T);
-  // left arm: hangs by his side on patrol, reaches out to grab you in a chase
+  // left arm: hangs by his side on patrol, points a pistol at you once he has seen you
   if (chase) {
     dyn.box(-0.02, 1.14, -0.37, 0.42, 1.28, -0.25, shirt, m, T);
     dyn.box(0.42, 1.15, -0.36, 0.53, 1.27, -0.26, skin, m, T);
+    dyn.box(0.46, 1.25, -0.335, 0.72, 1.33, -0.285, black, m, T);
+    if (z.flash > 0) {
+      dyn.box(0.72, 1.22, -0.38, 0.84, 1.36, -0.24, C('#fff3b0'), 9, T);
+      dyn.box(0.72, 1.27, -0.44, 0.92, 1.31, -0.18, C('#ffb347'), 9, T);
+    }
   } else {
     dyn.box(-0.07, 0.86, -0.37, 0.07, 1.36, -0.25, shirt, m, T);
     dyn.box(-0.06, 0.76, -0.36, 0.06, 0.86, -0.26, skin, m, T);
@@ -1252,7 +1303,13 @@ function render3D() {
     }
   }
   for (const z of area.cops) if (!z.dead) { addCop(z); if (!title) addCone(area, z); }
-  for (const b of bullets) dyn.box(-0.28, -0.018, -0.018, 0.12, 0.018, 0.018, C('#ffe9a8'), 9, TF(b.x * U, 1.3, b.y * U, Math.atan2(b.vy, b.vx)));
+  for (const b of bullets) {
+    const T = TF(b.x * U, b.cop ? 1.25 : 1.3, b.y * U, Math.atan2(b.vy, b.vx));
+    if (b.cop) {      // officers' shots: slow red tracers you can see coming
+      dyn.box(-0.05, -0.05, -0.05, 0.05, 0.05, 0.05, C('#ff5a3c'), 9, T);
+      dyn.box(-0.32, -0.02, -0.02, -0.05, 0.02, 0.02, C('#ffb08a'), 9, T);
+    } else dyn.box(-0.28, -0.018, -0.018, 0.12, 0.018, 0.018, C('#ffe9a8'), 9, T);
+  }
   for (const p of particles) {
     const s = p.size * Math.min(1, p.life / p.max * 2.5), x = p.x * U, z = p.y * U;
     dyn.box(x - s, p.h - s, z - s, x + s, p.h + s, z + s, p.col, 9);
@@ -1361,6 +1418,8 @@ function drawMinimap() {
     ctx.arc(z.x * k, z.y * k, (chase ? 110 : VIEW_RANGE) * k, z.ang - VIEW_CONE / 2, z.ang + VIEW_CONE / 2); ctx.closePath(); ctx.fill();
     ctx.fillStyle = chase ? '#ff4a40' : '#5aa0ff'; circle(ctx, z.x * k, z.y * k, 3.2); ctx.fill();
   }
+  ctx.fillStyle = '#ff5a3c';
+  for (const b of bullets) if (b.cop) { circle(ctx, b.x * k, b.y * k, 1.8); ctx.fill(); }
   // you
   ctx.translate(player.x * k, player.y * k); ctx.rotate(player.ang);
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-2, 0); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
@@ -1396,7 +1455,7 @@ function drawHUD() {
       ctx.fillStyle = '#7ddc5a'; ctx.fillRect(p[0] - 22 * s + 1, p[1] - 3, (44 * s - 2) * z.hp / Z_HP, 4);
     }
     if (z.alertT > 0) outlined('!', p[0], p[1] - 22, Math.max(18, 30 * s), '#ff4a40');
-    else if (z.confusedT > 0) outlined('?', p[0], p[1] - 22, Math.max(18, 28 * s), '#ffe27a');
+    else if (z.confusedT > 0 || (z.state === 'patrol' && z.sus > 0.05)) outlined('?', p[0], p[1] - 22, Math.max(18, 28 * s), '#ffe27a');
   }
   // crosshair
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
@@ -1429,6 +1488,15 @@ function drawHUD() {
   // area name
   ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, W / 2 - 86, 10, 172, 34, 8); ctx.fill();
   label(ctx, area.name, W / 2, 28, 15, '#e9e6f5');
+  // warning while an officer is working out whether he saw you
+  let sus = 0;
+  for (const z of area.cops) if (!z.dead && z.state === 'patrol') sus = Math.max(sus, z.sus);
+  if (sus > 0.03) {
+    ctx.fillStyle = 'rgba(8,8,16,0.78)'; rr(ctx, W / 2 - 130, 52, 260, 40, 8); ctx.fill();
+    label(ctx, 'AN OFFICER IS NOTICING YOU — HIDE!', W / 2, 65, 12, '#ffe27a');
+    ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(W / 2 - 110, 77, 220, 6);
+    ctx.fillStyle = sus > 0.7 ? '#ff4a40' : '#ffe27a'; ctx.fillRect(W / 2 - 110, 77, 220 * Math.min(1, sus), 6);
+  }
   // robberies
   ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, W - 292, 10, 280, 34, 8); ctx.fill();
   label(ctx, `ROBBERIES ${lootCount}/4`, W - 280, 28, 14, '#ffe27a', 'left');
@@ -1477,11 +1545,11 @@ function render() {
     label(ctx, 'LEVEL 1', W / 2, 242, 22, '#e2def5');
     outlined('UP / DOWN  —  walk        LEFT / RIGHT  —  turn        SPACE  —  shoot', W / 2, 330, 19, '#ffffff');
     outlined('Open the front door, do 4 robberies across both floors, then get back out.', W / 2, 376, 16, '#e2def5');
-    outlined('Three police officers guard the house. Watch the map — gunshots bring them running.', W / 2, 402, 16, '#e2def5');
+    outlined('Three police officers patrol the house. If one spots you, he will shoot. Watch the map.', W / 2, 402, 16, '#e2def5');
     if (Math.floor(time * 2) % 2 === 0) outlined('PRESS SPACE TO START', W / 2, 490, 26, '#8dffa0');
   } else if (state === 'dead') {
     ctx.fillStyle = `rgba(90,0,8,${Math.min(0.72, deadT * 1.2)})`; ctx.fillRect(0, 0, W, H);
-    bigText('THE POLICE CAUGHT YOU', 280, 76, '#ffffff');
+    bigText('THE POLICE GOT YOU', 280, 76, '#ffffff');
     if (deadT > 0.8) label(ctx, 'PRESS SPACE TO TRY AGAIN', W / 2, 370, 22, '#ffd0d0');
   } else if (state === 'won') {
     const a = Math.min(1, winT / 0.6);
