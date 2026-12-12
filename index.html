@@ -9,12 +9,40 @@
   body { display: flex; align-items: center; justify-content: center; }
   #wrap { position: relative; width: min(100vw, 150vh); height: min(100vh, 66.667vw); background: #000; }
   canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  #ui { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; --u: 1px;
+        font-family: "Trebuchet MS","Segoe UI",system-ui,sans-serif; color: #f3f0ff; }
+  #ui [hidden] { display: none !important; }
+  #ui button { pointer-events: auto; cursor: pointer; font: inherit; font-weight: bold; border: 0; color: #10121c; background: #ffe27a;
+               border-radius: calc(var(--u) * 10); padding: calc(var(--u) * 11) calc(var(--u) * 20); font-size: calc(var(--u) * 17); }
+  #ui button:hover { filter: brightness(1.12); }
+  #ui button:disabled { opacity: 0.45; cursor: default; }
+  #ui button.plain { background: rgba(255,255,255,0.14); color: #f3f0ff; }
+  #ui button.go { background: #8dffa0; }
+  #mpBtn { position: absolute; right: 3.5%; top: 74%; box-shadow: 0 0 0 calc(var(--u) * 3) rgba(0,0,0,0.55); }
+  #mpPanel { pointer-events: auto; position: absolute; left: 50%; top: 37%; transform: translateX(-50%); box-sizing: border-box;
+             width: 58%; max-height: 60%; overflow: auto; text-align: center; font-size: calc(var(--u) * 16); line-height: 1.35;
+             background: rgba(10,11,22,0.93); border: calc(var(--u) * 2) solid #ffe27a; border-radius: calc(var(--u) * 16);
+             padding: calc(var(--u) * 18) calc(var(--u) * 26); }
+  #mpPanel h2 { margin: 0 0 calc(var(--u) * 6); font-size: calc(var(--u) * 26); color: #ffe27a; letter-spacing: 0.04em; }
+  #mpPanel h3 { margin: calc(var(--u) * 16) 0 calc(var(--u) * 6); font-size: calc(var(--u) * 14); color: #b9b4d6; letter-spacing: 0.08em; }
+  #mpPanel p { margin: calc(var(--u) * 6) 0; }
+  #mpPanel .row { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 12); text-align: left;
+                  background: rgba(255,255,255,0.07); border-radius: calc(var(--u) * 10); margin: calc(var(--u) * 6) 0;
+                  padding: calc(var(--u) * 8) calc(var(--u) * 14); }
+  #mpPanel .dot { display: inline-block; width: calc(var(--u) * 12); height: calc(var(--u) * 12); border-radius: 50%; margin-right: calc(var(--u) * 8); }
+  #mpPanel .dim { color: #b9b4d6; }
+  #mpPanel .msg { color: #ffd0a0; min-height: 1.35em; }
+  #mpPanel .btns { display: flex; justify-content: center; gap: calc(var(--u) * 12); margin-top: calc(var(--u) * 14); }
 </style>
 </head>
 <body>
 <div id="wrap">
   <canvas id="gl"></canvas>
   <canvas id="hud"></canvas>
+  <div id="ui">
+    <button id="mpBtn" type="button" tabindex="-1" hidden>MULTIPLAYER</button>
+    <div id="mpPanel" hidden></div>
+  </div>
 </div>
 <script>
 'use strict';
@@ -43,6 +71,8 @@ const BULLET_SPEED = 560, SHOT_COOLDOWN = 0.28;
 const ROB_TIME = 1.4, ROB_RANGE = 46;
 const VIEW_RANGE = 215, VIEW_CONE = 1.75;
 const SHOT_NOISE = 360;
+
+let quiet = false;            // true while working on a floor you are not on (no sound, no sparks)
 
 const TITLE_FONT = '"Impact","Haettenschweiler","Arial Narrow Bold","Arial Black",sans-serif';
 const UI_FONT = '"Trebuchet MS","Segoe UI",system-ui,sans-serif';
@@ -242,7 +272,7 @@ function initAudio() {
   } catch (e) { AC = null; }
 }
 function tone(f, dur, type = 'sine', vol = 0.1, to = null, delay = 0) {
-  if (!AC) return;
+  if (!AC || quiet) return;
   const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
@@ -250,7 +280,7 @@ function tone(f, dur, type = 'sine', vol = 0.1, to = null, delay = 0) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
 }
 function noise(dur, vol, freq) {
-  if (!AC) return;
+  if (!AC || quiet) return;
   const n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate), data = buf.getChannelData(0);
   for (let i = 0; i < n; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const src = AC.createBufferSource(), flt = AC.createBiquadFilter(), g = AC.createGain();
@@ -281,6 +311,13 @@ let player, door, loots, lootCount, bullets, particles, floaters, trans, hint, s
 let time = 0, winT = 0, deadT = 0;
 const keys = {};
 
+// --- multiplayer: net is null when you play alone
+const MP_MAX = 4, AREA_IDS = ['outside', 'f1', 'f2'];
+const P_COLORS = ['#ffd84a', '#5ec8ff', '#8dffa0', '#ff8ad1'];
+let net = null, myId = 0, others = [];
+const mp = { screen: null, msg: '', rooms: {}, busy: false, peer: null, joining: null };
+const isBoss = () => !net || net.role === 'host';      // this computer runs the police and the loot
+
 function makeCop(c, r, patrol) {
   return {
     x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, hp: Z_HP, ang: Math.PI, lookBase: Math.PI,
@@ -290,12 +327,16 @@ function makeCop(c, r, patrol) {
   };
 }
 
-function reset() {
-  cur = 'outside';
-  player = {
-    x: 15 * TILE, y: 17.6 * TILE, ang: -Math.PI / 2, turnV: 0, fx: 0, fy: -1,
+function makePlayer() {
+  return {
+    x: 15 * TILE + (net ? [0, -22, 22, -44][myId % 4] : 0), y: 17.6 * TILE, ang: -Math.PI / 2, turnV: 0, fx: 0, fy: -1,
     hp: MAX_HP, inv: 0, hurt: 0, cool: 0.4, flash: 0, recoil: 0, walk: 0, moving: false, kx: 0, ky: 0,
   };
+}
+
+function reset() {
+  cur = 'outside';
+  player = makePlayer();
   door = { open: 0, opening: false };
   areas.outside.cops = [];
   areas.f1.cops = [
@@ -305,7 +346,7 @@ function reset() {
     makeCop(5, 9, [[2, 10], [27, 9], [14, 10]]),
     makeCop(24, 16, [[22, 13], [27, 17], [22, 17], [27, 12]]),
   ];
-  for (const k in areas) { areas[k].decals = []; areas[k].corpses = []; }
+  for (const k in areas) { areas[k].decals = []; areas[k].corpses = []; areas[k].busy = false; }
   loots = [];
   for (const id of ['f1', 'f2']) {
     const g = areas[id].grid;
@@ -323,6 +364,7 @@ function say(text, secs = 4) { hint = { text, t: secs }; }
 function goTo(area, x, y, ang, onDone) { trans = { t: 0, to: area, x, y, ang, swapped: false, onDone }; }
 
 function burst(x, y, h, n, hex, s0, s1, size0, size1, life0, life1) {
+  if (quiet) return;
   const col = C(hex);
   for (let i = 0; i < n; i++) {
     const a = rand(Math.PI * 2), s = rand(s0, s1), life = rand(life0, life1);
@@ -333,12 +375,20 @@ function burst(x, y, h, n, hex, s0, s1, size0, size1, life0, life1) {
 // ============================================================
 //  Update
 // ============================================================
+// everybody who is up and walking around on one floor (you, plus friends in multiplayer)
+function livePlayers(id) {
+  const list = [];
+  if (cur === id && state === 'play' && !trans) list.push(player);
+  for (const o of others) if (o.area === id && !o.away && o.hp > 0) list.push(o);
+  return list;
+}
+
 function update(dt) {
   time += dt;
+  if (net) netTick(dt);
   if (state === 'title') return;
   updateParticles(dt);
   if (state === 'won') { winT += dt; return; }
-  if (state === 'dead') { deadT += dt; return; }
 
   if (hint) { hint.t -= dt; if (hint.t <= 0) hint = null; }
   shake = Math.max(0, shake - dt * 3);
@@ -347,30 +397,47 @@ function update(dt) {
     if (door.open >= 1) door.opening = false;
   }
 
-  if (trans) {
+  // you
+  if (state === 'dead') deadT += dt;
+  else if (trans) {
     trans.t += dt / 0.32;
     if (trans.t >= 1 && !trans.swapped) {
       trans.swapped = true;
-      for (const z of areas[cur].cops) if (!z.dead) { z.sus = 0; if (z.state === 'chase') { z.state = 'patrol'; z.wait = 1; z.lookBase = z.ang; } }
       cur = trans.to;
       player.x = trans.x; player.y = trans.y; player.ang = trans.ang; player.turnV = 0;
       player.fx = Math.cos(player.ang); player.fy = Math.sin(player.ang);
       player.kx = player.ky = 0;
-      bullets = [];
     }
     if (trans.t >= 2) { const cb = trans.onDone; trans = null; if (cb) cb(); }
-    return;
-  }
+  } else updatePlayer(dt);
 
-  updatePlayer(dt);
-  if (trans || state !== 'play') return;
-  updateRobbing(dt);
-  const area = areas[cur];
-  for (const z of area.cops) updateCop(area, z, dt);
-  separateCops(area);
-  updateBullets(area, dt);
+  // everything else
+  if (net) smoothOthers(dt);
+  if (isBoss()) simulateWorld(dt); else smoothCops(dt);
+  updateBullets(dt);
   for (const f of floaters) f.t += dt;
   floaters = floaters.filter(f => f.t < 2);
+}
+
+// the police and the loot, for every floor that has somebody on it
+function simulateWorld(dt) {
+  updateRobbing(dt);
+  for (const id of AREA_IDS) {
+    const area = areas[id];
+    if (!livePlayers(id).length) {
+      if (area.busy) {            // the last person just left: officers calm down, shots are forgotten
+        area.busy = false;
+        for (const z of area.cops) if (!z.dead) { z.sus = 0; if (z.state === 'chase') { z.state = 'patrol'; z.wait = 1; z.lookBase = z.ang; } }
+        bullets = bullets.filter(b => b.area !== id);
+      }
+      continue;
+    }
+    area.busy = true;
+    quiet = id !== cur;
+    for (const z of area.cops) updateCop(area, z, dt);
+    separateCops(area);
+  }
+  quiet = false;
 }
 
 function updatePlayer(dt) {
@@ -399,7 +466,7 @@ function updatePlayer(dt) {
   // walk into the closed front door to open it
   if (cur === 'outside' && door.open === 0 && !door.opening && fwd > 0) {
     const c = Math.floor((player.x + player.fx * (PH + 7)) / TILE), r = Math.floor((player.y + player.fy * (PH + 7)) / TILE);
-    if (tileAt(area, c, r) === 'D') { door.opening = true; sfx.door(); }
+    if (tileAt(area, c, r) === 'D') { door.opening = true; sfx.door(); if (net) netSend({ t: 'door' }); }
   }
 
   moveBody(area, player, dx, dy, PH);
@@ -408,12 +475,12 @@ function updatePlayer(dt) {
   if (keys.Space && player.cool <= 0) {
     player.cool = SHOT_COOLDOWN; player.flash = 0.07; player.recoil = 1;
     bullets.push({
-      x: player.x + player.fx * 15, y: player.y + player.fy * 15,
+      area: cur, x: player.x + player.fx * 15, y: player.y + player.fy * 15,
       vx: player.fx * BULLET_SPEED, vy: player.fy * BULLET_SPEED, life: 1.2,
     });
     sfx.shot(); shake = Math.max(shake, 0.25);
-    for (const z of area.cops)
-      if (!z.dead && Math.hypot(z.x - player.x, z.y - player.y) < SHOT_NOISE) alertCop(z);
+    if (isBoss()) shotNoise(area, player.x, player.y);
+    if (net) netSend({ t: 'shot', id: myId, x: Math.round(player.x), y: Math.round(player.y), a: +player.ang.toFixed(3), ar: cur });
   }
 
   // doors and stairs
@@ -425,7 +492,7 @@ function updatePlayer(dt) {
   } else if (t === 'E') {
     const done = lootCount >= 4;
     goTo('outside', 15 * TILE, 12.8 * TILE, Math.PI / 2, () => {
-      if (done) { state = 'won'; winT = 0; sfx.win(); }
+      if (done) { state = 'won'; winT = 0; sfx.win(); if (net) { net.won = true; netSend({ t: 'win' }); } }
       else {
         const n = 4 - lootCount;
         say(`You still have ${n} robber${n === 1 ? 'y' : 'ies'} to do. Get back in there!`, 5);
@@ -438,24 +505,27 @@ function updatePlayer(dt) {
   }
 }
 
-function updateRobbing(dt) {
-  let target = null, best = ROB_RANGE;
-  for (const L of loots) {
-    if (L.stolen || L.area !== cur) continue;
-    const d = Math.hypot(L.x - player.x, L.y - player.y);
-    if (d < best) { best = d; target = L; }
+function shotNoise(area, x, y) {
+  for (const z of area.cops)
+    if (!z.dead && Math.hypot(z.x - x, z.y - y) < SHOT_NOISE) alertCop(z);
+}
+
+function lootStolen(L, silent) {
+  L.stolen = true; L.progress = 1; lootCount++;
+  if (!silent) {
+    sfx.loot();
+    floaters.push({ text: `${LOOT_NAMES[L.id]} STOLEN!  ${lootCount}/4`, t: 0 });
+    if (L.area === cur) burst(L.x, L.y, 1.1, 26, '#ffd84a', 20, 110, 0.03, 0.07, 0.4, 1.0);
   }
+  if (lootCount >= 4) say('All 4 robberies done — get out through the front door!', 9999);
+}
+
+function updateRobbing(dt) {
   for (const L of loots) {
     if (L.stolen) continue;
-    if (L === target) {
+    if (livePlayers(L.area).some(p => Math.hypot(L.x - p.x, L.y - p.y) < ROB_RANGE)) {
       L.progress += dt / ROB_TIME;
-      if (L.progress >= 1) {
-        L.stolen = true; lootCount++;
-        sfx.loot();
-        floaters.push({ text: `${LOOT_NAMES[L.id]} STOLEN!  ${lootCount}/4`, t: 0 });
-        burst(L.x, L.y, 1.1, 26, '#ffd84a', 20, 110, 0.03, 0.07, 0.4, 1.0);
-        if (lootCount >= 4) say('All 4 robberies done — get out through the front door!', 9999);
-      }
+      if (L.progress >= 1) lootStolen(L);
     } else L.progress = Math.max(0, L.progress - dt * 2);
   }
 }
@@ -468,12 +538,29 @@ function alertCop(z) {
   sfx.alert();
 }
 
-function copSees(area, z, dx, dy, dist) {
-  if (dist < 50) return lineOfSight(area, z.x, z.y, player.x, player.y);
-  if (z.state === 'chase') return dist < 320 && lineOfSight(area, z.x, z.y, player.x, player.y);
+function copSees(area, z, p, dx, dy, dist) {
+  if (dist < 50) return lineOfSight(area, z.x, z.y, p.x, p.y);
+  if (z.state === 'chase') return dist < 320 && lineOfSight(area, z.x, z.y, p.x, p.y);
   if (dist > VIEW_RANGE) return false;
   if (Math.abs(angDiff(Math.atan2(dy, dx), z.ang)) > VIEW_CONE / 2) return false;
-  return lineOfSight(area, z.x, z.y, player.x, player.y);
+  return lineOfSight(area, z.x, z.y, p.x, p.y);
+}
+
+// who an officer cares about: somebody he can see if there is one, otherwise whoever is closest
+function pickTarget(area, z) {
+  let best = null;
+  for (const p of livePlayers(area.id)) {
+    const dx = p.x - z.x, dy = p.y - z.y, dist = Math.hypot(dx, dy), sees = copSees(area, z, p, dx, dy, dist);
+    if (!best || (sees && !best.sees) || (sees === best.sees && dist < best.dist)) best = { p, dx, dy, dist, sees };
+  }
+  return best;
+}
+
+function copFire(area, z, ux, uy) {
+  const b = { cop: true, area: area.id, x: z.x + ux * 16, y: z.y + uy * 16, vx: ux * COP_BULLET, vy: uy * COP_BULLET, life: 3 };
+  bullets.push(b);
+  sfx.copShot();
+  if (net) netSend({ t: 'cs', ar: area.id, i: area.cops.indexOf(z), x: Math.round(b.x), y: Math.round(b.y), vx: Math.round(b.vx), vy: Math.round(b.vy) });
 }
 
 // a clear shot needs a little room either side, so an officer steps fully
@@ -495,8 +582,9 @@ function updateCop(area, z, dt) {
   z.radioT -= dt;
   if (z.radioT <= 0) { z.radioT = rand(4, 9); sfx.radio(); }
 
-  const dx = player.x - z.x, dy = player.y - z.y, dist = Math.hypot(dx, dy);
-  const sees = copSees(area, z, dx, dy, dist), toPlayer = Math.atan2(dy, dx);
+  const tg = pickTarget(area, z), tp = tg ? tg.p : null;
+  const dx = tg ? tg.dx : 0, dy = tg ? tg.dy : 0, dist = tg ? tg.dist : 1e9;
+  const sees = !!tg && tg.sees, toPlayer = Math.atan2(dy, dx);
   z.flash = Math.max(0, z.flash - dt);
   if (z.state === 'patrol') {
     if (sees) {
@@ -515,18 +603,21 @@ function updateCop(area, z, dt) {
   }
 
   // officers don't grab you: they just stand in your way
-  if (dist < 20) { const l = dist || 1; moveBody(area, player, dx / l * (20 - dist), dy / l * (20 - dist), PH); }
+  if (tp && dist < 20) {
+    const l = dist || 1, push = 20 - dist;
+    if (tp === player) moveBody(area, player, dx / l * push, dy / l * push, PH);
+    else moveBody(area, z, -dx / l * push, -dy / l * push, ZH);
+  }
 
   // an alerted officer with a clear view stands still, aims and fires
-  if (z.state === 'chase') {
-    if (dist < COP_RANGE && clearShot(area, z.x, z.y, player.x, player.y)) {
+  if (z.state === 'chase' && tp) {
+    if (dist < COP_RANGE && clearShot(area, z.x, z.y, tp.x, tp.y)) {
       z.ang += angDiff(toPlayer, z.ang) * Math.min(1, dt * 6);
       z.aim -= dt;
       if (z.aim <= 0 && Math.abs(angDiff(toPlayer, z.ang)) < 0.2) {
         z.aim = COP_RELOAD; z.flash = 0.09;
         const l = dist || 1;
-        bullets.push({ cop: true, x: z.x + dx / l * 16, y: z.y + dy / l * 16, vx: dx / l * COP_BULLET, vy: dy / l * COP_BULLET, life: 3 });
-        sfx.copShot();
+        copFire(area, z, dx / l, dy / l);
       }
       return;
     }
@@ -536,7 +627,8 @@ function updateCop(area, z, dt) {
   // choose where to go
   let tc, tr, speed;
   if (z.state === 'chase') {
-    tc = Math.floor(player.x / TILE); tr = Math.floor(player.y / TILE); speed = Z_CHASE;
+    if (!tp) return;
+    tc = Math.floor(tp.x / TILE); tr = Math.floor(tp.y / TILE); speed = Z_CHASE;
   } else {
     if (z.wait > 0) {
       z.wait -= dt;
@@ -554,7 +646,7 @@ function updateCop(area, z, dt) {
   const zc = Math.floor(z.x / TILE), zr = Math.floor(z.y / TILE);
   const here = z.field[zr * COLS + zc];
   let gx = z.x, gy = z.y;
-  if (z.state === 'chase' && (here < 0 || here <= 1)) { gx = player.x; gy = player.y; }
+  if (z.state === 'chase' && (here < 0 || here <= 1)) { gx = tp.x; gy = tp.y; }
   else if (here === 0) { gx = (tc + 0.5) * TILE; gy = (tr + 0.5) * TILE; }
   else if (here > 0) {
     let bd = here, bc = zc, br = zr;
@@ -592,8 +684,11 @@ function separateCops(area) {
   }
 }
 
-function updateBullets(area, dt) {
+function updateBullets(dt) {
+  const boss = isBoss();
   for (const b of bullets) {
+    const area = areas[b.area];
+    quiet = b.area !== cur;
     const steps = Math.ceil(BULLET_SPEED * dt / 8);
     for (let i = 0; i < steps && !b.dead; i++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
@@ -603,7 +698,8 @@ function updateBullets(area, dt) {
         break;
       }
       if (b.cop) {
-        if (Math.hypot(player.x - b.x, player.y - b.y) < 11) {
+        // every player's own computer decides whether that player was hit
+        if (!quiet && state === 'play' && !trans && Math.hypot(player.x - b.x, player.y - b.y) < 11) {
           b.dead = true;
           if (player.inv <= 0) {
             player.hp--; player.inv = 1.0; player.hurt = 0.6;
@@ -613,18 +709,21 @@ function updateBullets(area, dt) {
             if (player.hp <= 0) { state = 'dead'; deadT = 0; sfx.die(); }
           }
         }
+        for (const o of others)
+          if (o.area === b.area && !o.away && o.hp > 0 && Math.hypot(o.x - b.x, o.y - b.y) < 11) b.dead = true;
         continue;
       }
       for (const z of area.cops) {
         if (z.dead || Math.hypot(z.x - b.x, z.y - b.y) > 14) continue;
         b.dead = true;
+        burst(b.x, b.y, 1.25, 8, '#dfe6ff', 20, 90, 0.02, 0.05, 0.2, 0.45);
+        if (!boss) break;               // the room's opener keeps score of the officers
         z.hp--; z.hurtT = 0.14;
         const l = Math.hypot(b.vx, b.vy);
         moveBody(area, z, b.vx / l * 7, b.vy / l * 7, ZH);
         alertCop(z);
-        burst(b.x, b.y, 1.25, 8, '#dfe6ff', 20, 90, 0.02, 0.05, 0.2, 0.45);
         if (z.hp <= 0) {
-          z.dead = true; sfx.kill(); shake = Math.max(shake, 0.5);
+          z.dead = true; sfx.kill(); if (!quiet) shake = Math.max(shake, 0.5);
           area.corpses.push({ x: z.x, y: z.y, ang: z.ang + Math.PI });
           burst(z.x, z.y, 1.2, 16, '#ffe27a', 20, 110, 0.03, 0.07, 0.3, 0.8);
         } else sfx.hit();
@@ -633,6 +732,7 @@ function updateBullets(area, dt) {
     }
     b.life -= dt;
   }
+  quiet = false;
   bullets = bullets.filter(b => !b.dead && b.life > 0);
 }
 
@@ -1146,6 +1246,35 @@ function addCop(z) {
   if (chase) dyn.box(-0.05, 1.83, -0.05, 0.05, 1.9, 0.05, C(Math.floor(time * 6) % 2 ? '#2a6bff' : '#ff2a20'), 9, T);
 }
 
+// another player: striped robber with a hat in their own colour
+function addRobber(o) {
+  const T = TF(o.x * U, 0, o.y * U, o.ang);
+  const sw = o.moving ? Math.sin(o.walk) * 0.13 : 0;
+  const black = C('#17181d'), white = C('#ecebe6'), skin = C('#e2b48c'), mine = C(P_COLORS[o.id % 4]);
+  dyn.box(-0.09 + sw, 0.08, -0.21, 0.09 + sw, 0.8, -0.04, black, 0, T);
+  dyn.box(-0.09 - sw, 0.08, 0.04, 0.09 - sw, 0.8, 0.21, black, 0, T);
+  dyn.box(-0.09 + sw, 0, -0.21, 0.17 + sw, 0.08, -0.04, C('#3a3f4a'), 0, T);
+  dyn.box(-0.09 - sw, 0, 0.04, 0.17 - sw, 0.08, 0.21, C('#3a3f4a'), 0, T);
+  for (let i = 0; i < 6; i++)          // striped jumper
+    dyn.box(-0.13, 0.8 + i * 0.097, -0.25, 0.13, 0.8 + (i + 1) * 0.097, 0.25, i % 2 ? white : black, 0, T);
+  dyn.box(-0.33, 0.86, -0.17, -0.13, 1.3, 0.17, C('#7a6540'), 0, T);                  // loot bag on the back
+  dyn.box(-0.07, 0.86, -0.37, 0.07, 1.36, -0.25, white, 0, T);                        // left arm
+  dyn.box(-0.06, 0.76, -0.36, 0.06, 0.86, -0.26, skin, 0, T);
+  dyn.box(-0.02, 1.12, 0.25, 0.4, 1.26, 0.37, white, 0, T);                           // right arm holds the gun out
+  dyn.box(0.4, 1.13, 0.26, 0.5, 1.25, 0.36, skin, 0, T);
+  dyn.box(0.44, 1.22, 0.285, 0.72, 1.3, 0.335, C('#4a4f5b'), 0, T);
+  if (o.flash > 0) {
+    dyn.box(0.72, 1.19, 0.24, 0.84, 1.33, 0.38, C('#fff3b0'), 9, T);
+    dyn.box(0.72, 1.24, 0.18, 0.92, 1.28, 0.44, C('#ffb347'), 9, T);
+  }
+  dyn.box(-0.14, 1.4, -0.16, 0.16, 1.72, 0.16, skin, 0, T);                           // head
+  dyn.box(0.16, 1.56, -0.165, 0.174, 1.65, 0.165, black, 0, T);                       // eye mask
+  dyn.box(0.174, 1.585, -0.1, 0.18, 1.625, -0.05, white, 0, T);
+  dyn.box(0.174, 1.585, 0.05, 0.18, 1.625, 0.1, white, 0, T);
+  dyn.box(-0.16, 1.7, -0.18, 0.18, 1.86, 0.18, mine, 0, T);                           // hat
+  dyn.box(-0.05, 1.86, -0.05, 0.05, 1.93, 0.05, mine, 0, T);
+}
+
 function addLoot(L) {
   const x = L.x * U, z = L.y * U;
   if (L.id === 4) {
@@ -1304,7 +1433,9 @@ function render3D() {
     }
   }
   for (const z of area.cops) if (!z.dead) { addCop(z); if (!title) addCone(area, z); }
+  if (!title) for (const o of others) if (o.area === cur && !o.away && o.hp > 0) addRobber(o);
   for (const b of bullets) {
+    if (b.area !== cur) continue;
     const T = TF(b.x * U, b.cop ? 1.25 : 1.3, b.y * U, Math.atan2(b.vy, b.vx));
     if (b.cop) {      // officers' shots: slow red tracers you can see coming
       dyn.box(-0.05, -0.05, -0.05, 0.05, 0.05, 0.05, C('#ff5a3c'), 9, T);
@@ -1420,7 +1551,14 @@ function drawMinimap() {
     ctx.fillStyle = chase ? '#ff4a40' : '#5aa0ff'; circle(ctx, z.x * k, z.y * k, 3.2); ctx.fill();
   }
   ctx.fillStyle = '#ff5a3c';
-  for (const b of bullets) if (b.cop) { circle(ctx, b.x * k, b.y * k, 1.8); ctx.fill(); }
+  for (const b of bullets) if (b.cop && b.area === cur) { circle(ctx, b.x * k, b.y * k, 1.8); ctx.fill(); }
+  // friends
+  for (const o of others) {
+    if (o.area !== cur || o.away || o.hp <= 0) continue;
+    ctx.save(); ctx.translate(o.x * k, o.y * k); ctx.rotate(o.ang);
+    ctx.fillStyle = P_COLORS[o.id % 4]; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-2, 0); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   // you
   ctx.translate(player.x * k, player.y * k); ctx.rotate(player.ang);
   ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-4, -4); ctx.lineTo(-2, 0); ctx.lineTo(-4, 4); ctx.closePath(); ctx.fill();
@@ -1458,6 +1596,12 @@ function drawHUD() {
     if (z.alertT > 0) outlined('!', p[0], p[1] - 22, Math.max(18, 30 * s), '#ff4a40');
     else if (z.confusedT > 0 || (z.state === 'patrol' && z.sus > 0.05)) outlined('?', p[0], p[1] - 22, Math.max(18, 28 * s), '#ffe27a');
   }
+  // name tags over friends
+  for (const o of others) {
+    if (o.area !== cur || o.away || o.hp <= 0) continue;
+    const p = project(o.x * U, 2.08, o.y * U);
+    if (p) outlined('PLAYER ' + (o.id + 1), p[0], p[1], Math.max(11, Math.min(20, 80 / p[2])), P_COLORS[o.id % 4]);
+  }
   // crosshair
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
   ctx.beginPath();
@@ -1486,6 +1630,17 @@ function drawHUD() {
   // hearts
   ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, 12, 10, 14 + MAX_HP * 30, 34, 8); ctx.fill();
   for (let i = 0; i < MAX_HP; i++) heart(ctx, 34 + i * 30, 17, 9.5, i < player.hp ? '#e5484d' : '#3a3340');
+  // your team
+  if (net) {
+    const rows = [{ id: myId, me: true, hp: player.hp, area: cur }, ...others].sort((a, b) => a.id - b.id);
+    ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, 12, 50, 194, 12 + rows.length * 20, 8); ctx.fill();
+    rows.forEach((o, i) => {
+      const y = 66 + i * 20;
+      ctx.fillStyle = P_COLORS[o.id % 4]; circle(ctx, 26, y, 5); ctx.fill();
+      label(ctx, 'PLAYER ' + (o.id + 1) + (o.me ? ' (YOU)' : ''), 38, y + 1, 12, '#f3f0ff', 'left');
+      label(ctx, o.hp <= 0 ? 'DOWN' : o.me ? '' : areas[o.area].name, 198, y + 1, 10, o.hp <= 0 ? '#ff8a80' : '#b9b4d6', 'right', UI_FONT, 'normal');
+    });
+  }
   // area name
   ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, W / 2 - 86, 10, 172, 34, 8); ctx.fill();
   label(ctx, area.name, W / 2, 28, 15, '#e9e6f5');
@@ -1527,6 +1682,7 @@ function bigText(str, y, size, color) {
 }
 
 function render() {
+  syncUI();
   render3D();
   ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -1542,16 +1698,19 @@ function render() {
   }
   if (state === 'title') {
     ctx.fillStyle = 'rgba(4,5,14,0.5)'; ctx.fillRect(0, 0, W, H);
-    bigText('NIGHT HEIST 3D', 170, 96, '#ffe27a');
-    label(ctx, 'LEVEL 1', W / 2, 242, 22, '#e2def5');
+    bigText('NIGHT HEIST 3D', 150, 96, '#ffe27a');
+    if (!mp.screen) {
+    label(ctx, 'LEVEL 1', W / 2, 222, 22, '#e2def5');
     outlined('UP / DOWN  —  walk        LEFT / RIGHT  —  turn        SPACE  —  shoot', W / 2, 330, 19, '#ffffff');
     outlined('Open the front door, do 4 robberies across both floors, then get back out.', W / 2, 376, 16, '#e2def5');
     outlined('Three police officers patrol the house. If one spots you, he will shoot. Watch the map.', W / 2, 402, 16, '#e2def5');
     if (Math.floor(time * 2) % 2 === 0) outlined('PRESS SPACE TO START', W / 2, 490, 26, '#8dffa0');
+    outlined('or play with friends', mpBtnX(), H * 0.74 - 14, 13, '#e2def5');
+    }
   } else if (state === 'dead') {
     ctx.fillStyle = `rgba(90,0,8,${Math.min(0.72, deadT * 1.2)})`; ctx.fillRect(0, 0, W, H);
     bigText('THE POLICE GOT YOU', 280, 76, '#ffffff');
-    if (deadT > 0.8) label(ctx, 'PRESS SPACE TO TRY AGAIN', W / 2, 370, 22, '#ffd0d0');
+    if (deadT > 0.8) label(ctx, net ? 'PRESS SPACE TO JUMP BACK IN' : 'PRESS SPACE TO TRY AGAIN', W / 2, 370, 22, '#ffd0d0');
   } else if (state === 'won') {
     const a = Math.min(1, winT / 0.6);
     ctx.fillStyle = `rgba(4,5,14,${0.6 * a})`; ctx.fillRect(0, 0, W, H);
@@ -1562,6 +1721,412 @@ function render() {
 }
 
 // ============================================================
+//  Multiplayer
+//  One player opens a room and their computer runs the police and the loot.
+//  Friends see the room in the list, join, and send where they are and when
+//  they shoot. Rooms are found through the free PeerJS service.
+// ============================================================
+const MP_LIB = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
+const MP_PREFIX = 'night-heist-3d-room-', MP_ROOMS = 6;
+const uiEl = document.getElementById('ui'), mpBtn = document.getElementById('mpBtn'), mpPanel = document.getElementById('mpPanel');
+const num = (v, d = 0) => typeof v === 'number' && isFinite(v) ? v : d;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mpBtnX = () => W * 0.965 - mpBtn.offsetWidth / (uiEl.clientWidth / W || 1) / 2;
+
+function syncUI() {
+  const title = state === 'title' && !glError;
+  const showBtn = title && !mp.screen, showPanel = title && !!mp.screen;
+  if (mpBtn.hidden === showBtn) mpBtn.hidden = !showBtn;
+  if (mpPanel.hidden === showPanel) mpPanel.hidden = !showPanel;
+}
+function fitUI() { uiEl.style.setProperty('--u', (uiEl.clientWidth / W) + 'px'); }
+addEventListener('resize', fitUI); fitUI();
+
+function drawLobby() {
+  const dot = id => `<span class="dot" style="background:${P_COLORS[id % 4]}"></span>`;
+  let h = '';
+  if (mp.screen === 'menu') {
+    const now = performance.now();
+    const rooms = Object.values(mp.rooms).filter(r => now - r.at < 9000).sort((a, b) => a.n - b.n);
+    h += `<h2>MULTIPLAYER</h2><p>Do the heist together with friends. Up to ${MP_MAX} players in a room.</p>`;
+    h += `<div class="btns"><button type="button" tabindex="-1" data-act="open" ${mp.busy || !mp.ready ? 'disabled' : ''}>OPEN A ROOM</button></div>`;
+    h += `<h3>ROOMS OPEN RIGHT NOW</h3>`;
+    if (rooms.length) for (const r of rooms) {
+      const full = r.players >= MP_MAX;
+      h += `<div class="row"><span><b>ROOM ${r.n}</b> <span class="dim">&nbsp;${r.players} player${r.players === 1 ? '' : 's'} · ${r.playing ? 'already playing' : 'waiting to start'}</span></span>` +
+           `<button type="button" tabindex="-1" class="go" data-act="join" data-n="${r.n}" ${mp.busy || full ? 'disabled' : ''}>${full ? 'FULL' : 'JOIN'}</button></div>`;
+    } else h += `<p class="dim">${mp.ready ? 'No rooms are open yet. Open one, and your friends will see it here.' : 'Looking for rooms…'}</p>`;
+    h += `<p class="msg">${mp.msg}</p>`;
+    h += `<div class="btns"><button type="button" tabindex="-1" class="plain" data-act="back">BACK</button></div>`;
+  } else if (mp.screen === 'room' && net) {
+    const host = net.role === 'host';
+    const list = [{ id: myId, me: true }, ...others].sort((a, b) => a.id - b.id);
+    h += `<h2>ROOM ${net.room}</h2>`;
+    h += host ? `<p>Your room is open! Friends who click <b>MULTIPLAYER</b> will see <b>ROOM ${net.room}</b> and can join.</p>`
+              : `<p>You are in! Waiting for Player 1 to start the heist…</p>`;
+    h += `<h3>PLAYERS IN THE ROOM</h3>`;
+    for (const o of list) h += `<div class="row"><span>${dot(o.id)}<b>PLAYER ${o.id + 1}</b>${o.me ? ' <span class="dim">(you)</span>' : ''}</span><span class="dim">${o.id === 0 ? 'opened the room' : 'joined'}</span></div>`;
+    h += `<p class="msg">${mp.msg}</p><div class="btns">`;
+    if (host) h += `<button type="button" tabindex="-1" class="go" data-act="start">START THE HEIST</button>`;
+    h += `<button type="button" tabindex="-1" class="plain" data-act="leave">LEAVE ROOM</button></div>`;
+  }
+  mpPanel.innerHTML = h;
+}
+
+mpBtn.addEventListener('click', () => { mpBtn.blur(); initAudio(); mpOpenMenu(); });
+mpPanel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  b.blur(); initAudio();
+  const act = b.dataset.act;
+  if (act === 'open') openRoom(1);
+  else if (act === 'join') joinRoom(+b.dataset.n);
+  else if (act === 'start') hostStart();
+  else if (act === 'leave') leaveRoom('');
+  else if (act === 'back') { mp.screen = null; mp.msg = ''; }
+});
+
+function loadPeerLib() {
+  return new Promise((res, rej) => {
+    if (window.Peer) return res();
+    const el = document.createElement('script');
+    el.src = MP_LIB; el.onload = () => window.Peer ? res() : rej(new Error('no Peer')); el.onerror = () => rej(new Error('offline'));
+    document.head.appendChild(el);
+  });
+}
+
+function mpOpenMenu() {
+  mp.screen = 'menu'; mp.msg = ''; mp.busy = false; drawLobby();
+  loadPeerLib().then(browse, () => { mp.msg = 'Multiplayer needs the internet. Check the connection and try again.'; drawLobby(); });
+}
+
+// a plain connection used for looking at the room list and for joining
+function browse() {
+  if (net) return;
+  if (mp.peer && !mp.peer.destroyed) { if (mp.ready) probeRooms(); return; }
+  mp.ready = false;
+  const peer = mp.peer = new Peer({ debug: 0 });
+  peer.on('open', () => { if (mp.peer !== peer) return; mp.ready = true; drawLobby(); probeRooms(); });
+  peer.on('error', err => {
+    if (mp.peer !== peer) return;
+    if (err.type === 'peer-unavailable') {
+      if (mp.joining && String(err.message).includes(MP_PREFIX + mp.joining.n)) joinFailed(mp.joining.c, 'That room just closed.');
+      return;
+    }
+    if (!net) { mp.ready = false; mp.busy = false; mp.msg = 'Could not reach the room list. Trying again…'; drawLobby(); try { peer.destroy(); } catch (e) {} mp.peer = null; }
+  });
+  peer.on('disconnected', () => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} });
+}
+
+// knock on every room number; the open ones answer
+function probeRooms() {
+  const peer = mp.peer;
+  if (!peer || peer.destroyed || !mp.ready || net || mp.busy) return;
+  for (let n = 1; n <= MP_ROOMS; n++) {
+    let c = null;
+    try { c = peer.connect(MP_PREFIX + n, { serialization: 'json', metadata: { probe: true } }); } catch (e) {}
+    if (!c) continue;
+    c.on('data', m => {
+      if (m && m.t === 'info') { mp.rooms[n] = { n, players: clamp(num(m.n, 1) | 0, 1, MP_MAX), playing: !!m.playing, at: performance.now() }; drawLobby(); }
+      try { c.close(); } catch (e) {}
+    });
+    c.on('error', () => {});
+    setTimeout(() => { try { c.close(); } catch (e) {} }, 6000);
+  }
+  setTimeout(() => { if (mp.screen === 'menu') drawLobby(); }, 3000);
+}
+setInterval(() => {
+  if (state !== 'title' || mp.screen !== 'menu' || net) return;
+  if (!mp.peer && window.Peer) browse(); else probeRooms();
+}, 4000);
+
+// ---------- opening a room
+function openRoom(n) {
+  if (net || !window.Peer) return;
+  mp.busy = true; mp.msg = 'Opening a room…'; drawLobby();
+  if (mp.peer) { try { mp.peer.destroy(); } catch (e) {} mp.peer = null; mp.ready = false; }
+  const peer = new Peer(MP_PREFIX + n, { debug: 0 });
+  mp.peer = peer;
+  peer.on('open', () => {
+    if (mp.peer !== peer) return;
+    net = { role: 'host', room: n, playing: false, won: false, sendT: 0 };
+    myId = 0; others = []; mp.busy = false; mp.msg = ''; mp.screen = 'room'; mp.rooms = {};
+    drawLobby();
+  });
+  peer.on('error', err => {
+    if (mp.peer !== peer) return;
+    if (err.type === 'unavailable-id' && !net) {            // somebody already has this room number
+      try { peer.destroy(); } catch (e) {} mp.peer = null;
+      if (n < MP_ROOMS) return openRoom(n + 1);
+      mp.busy = false; mp.msg = 'All the rooms are taken right now. Join one, or try again in a bit.'; drawLobby(); browse();
+    } else if (!net) {
+      try { peer.destroy(); } catch (e) {} mp.peer = null;
+      mp.busy = false; mp.msg = 'Could not open a room. Check the internet and try again.'; drawLobby(); browse();
+    }
+  });
+  peer.on('disconnected', () => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} });
+  peer.on('connection', conn => {
+    conn.on('open', () => {
+      if (!net || net.role !== 'host') return conn.close();
+      if (conn.metadata && conn.metadata.probe) { safeSend(conn, { t: 'info', n: others.length + 1, playing: net.playing }); return; }
+      const used = new Set(others.map(o => o.id));
+      let id = 1; while (used.has(id)) id++;
+      if (id >= MP_MAX || net.won) { safeSend(conn, { t: 'full' }); return; }
+      const o = makeOther(id); o.conn = conn; others.push(o);
+      safeSend(conn, { t: 'welcome', id, room: net.room, playing: net.playing });
+      drawLobby();
+      if (state === 'play') say(`Player ${id + 1} joined the heist!`, 4);
+    });
+    conn.on('data', m => hostData(conn, m));
+    conn.on('close', () => dropPlayer(conn));
+    conn.on('error', () => dropPlayer(conn));
+  });
+}
+
+function makeOther(id) {
+  return { id, x: 15 * TILE, y: 17.6 * TILE, ang: -Math.PI / 2, tx: 15 * TILE, ty: 17.6 * TILE, tang: -Math.PI / 2,
+           area: 'outside', hp: MAX_HP, moving: false, away: true, walk: 0, flash: 0, fresh: true, last: performance.now(), conn: null };
+}
+function safeSend(conn, m) { try { if (conn && conn.open) conn.send(m); } catch (e) {} }
+// send to the room: a guest tells the opener, the opener tells every guest (optionally not one of them)
+function netSend(m, except) {
+  if (!net) return;
+  if (net.role === 'guest') safeSend(net.conn, m);
+  else for (const o of others) if (o.conn !== except) safeSend(o.conn, m);
+}
+function dropPlayer(conn) {
+  const o = others.find(o => o.conn === conn);
+  if (!o) return;
+  others = others.filter(x => x !== o);
+  try { conn.close(); } catch (e) {}
+  drawLobby();
+  if (state === 'play') say(`Player ${o.id + 1} left the room.`, 4);
+}
+
+function hostStart() {
+  if (!net || net.role !== 'host' || net.playing) return;
+  net.playing = true;
+  startPlay();
+}
+function startPlay() {
+  reset(); state = 'play'; player.cool = 0.4;
+  if (net) net.synced = false;
+  mp.screen = null; mp.msg = '';
+}
+function respawn() {
+  cur = 'outside'; trans = null; player = makePlayer(); state = 'play';
+}
+
+// ---------- the opener hears from a guest
+function hostData(conn, m) {
+  const o = others.find(o => o.conn === conn);
+  if (!o || !m || !net || net.role !== 'host') return;
+  o.last = performance.now();
+  if (m.t === 'p') {
+    const ar = AREA_IDS.includes(m.ar) ? m.ar : o.area;
+    o.tx = clamp(num(m.x, o.tx), 0, W); o.ty = clamp(num(m.y, o.ty), 0, H); o.tang = num(m.a, o.tang);
+    if (ar !== o.area || o.fresh) { o.x = o.tx; o.y = o.ty; o.ang = o.tang; o.fresh = false; }
+    o.area = ar; o.hp = clamp(num(m.hp, 0) | 0, 0, MAX_HP);
+    o.moving = !!(num(m.f) & 1); o.away = !!(num(m.f) & 2);
+  } else if (m.t === 'shot') {
+    if (!AREA_IDS.includes(m.ar) || !net.playing) return;
+    const shot = { t: 'shot', id: o.id, x: clamp(num(m.x), 0, W), y: clamp(num(m.y), 0, H), a: num(m.a), ar: m.ar };
+    spawnShot(shot);
+    quiet = shot.ar !== cur; shotNoise(areas[shot.ar], shot.x, shot.y); quiet = false;
+    netSend(shot, conn);
+  } else if (m.t === 'door') {
+    if (door.open === 0 && !door.opening) { door.opening = true; if (cur === 'outside' && state === 'play') sfx.door(); }
+  } else if (m.t === 'win') {
+    if (lootCount >= 4 && net.playing) { net.won = true; if (state !== 'won' && state !== 'title') { state = 'won'; winT = 0; sfx.win(); } }
+  }
+}
+
+// somebody else fired: show their shot here too
+function spawnShot(m) {
+  const c = Math.cos(m.a), sn = Math.sin(m.a);
+  bullets.push({ area: m.ar, x: m.x + c * 15, y: m.y + sn * 15, vx: c * BULLET_SPEED, vy: sn * BULLET_SPEED, life: 1.2 });
+  const o = others.find(o => o.id === m.id);
+  if (o) o.flash = 0.07;
+  if (m.ar === cur && state !== 'title') sfx.shot();
+}
+
+function packPlayer(id, x, y, ang, area, hp, moving, away) {
+  return [id, Math.round(x), Math.round(y), +ang.toFixed(2), AREA_IDS.indexOf(area), hp, (moving ? 1 : 0) | (away ? 2 : 0)];
+}
+function sendSnapshot() {
+  const m = { t: 's', pl: net.playing ? 1 : 0, won: net.won ? 1 : 0, d: +door.open.toFixed(2),
+              L: loots.map(L => L.stolen ? 2 : +L.progress.toFixed(2)), c: {}, P: [] };
+  for (const id of ['f1', 'f2'])
+    m.c[id] = areas[id].cops.map(z => [Math.round(z.x), Math.round(z.y), +z.ang.toFixed(2), z.state === 'chase' ? 1 : 0, z.dead ? 0 : z.hp,
+                                       +z.sus.toFixed(2), +z.alertT.toFixed(1), +z.confusedT.toFixed(1), z.moving ? 1 : 0]);
+  m.P.push(packPlayer(myId, player.x, player.y, player.ang, cur, state === 'dead' ? 0 : player.hp, player.moving, state !== 'play' || !!trans));
+  for (const o of others) m.P.push(packPlayer(o.id, o.tx, o.ty, o.tang, o.area, o.hp, o.moving, o.away));
+  netSend(m);
+}
+
+// ---------- joining a room
+function joinRoom(n) {
+  const peer = mp.peer;
+  if (!peer || peer.destroyed || !mp.ready || net || mp.busy) return;
+  mp.busy = true; mp.msg = `Joining room ${n}…`; drawLobby();
+  let c = null;
+  try { c = peer.connect(MP_PREFIX + n, { serialization: 'json', metadata: { join: true } }); } catch (e) {}
+  if (!c) return joinFailed(null, 'Could not join that room. Try again.');
+  mp.joining = { n, c };
+  c.on('data', m => guestData(c, m));
+  c.on('close', () => guestLost(c, 'The room closed.'));
+  c.on('error', () => guestLost(c, 'The room closed.'));
+  setTimeout(() => joinFailed(c, 'Could not join that room. Try again.'), 9000);
+}
+function joinFailed(c, msg) {
+  if (!mp.joining || (c && mp.joining.c !== c)) return;
+  try { mp.joining.c.close(); } catch (e) {}
+  mp.joining = null; mp.busy = false; mp.msg = msg; drawLobby();
+}
+function guestLost(c, msg) {
+  if (mp.joining && mp.joining.c === c) return joinFailed(c, msg);
+  if (net && net.role === 'guest' && net.conn === c) leaveRoom(msg);
+}
+
+function leaveRoom(msg) {
+  const wasHost = net && net.role === 'host';
+  if (net && net.role === 'guest') { const c = net.conn; net = null; try { c.close(); } catch (e) {} }
+  net = null; others = []; myId = 0;
+  if (wasHost && mp.peer) { try { mp.peer.destroy(); } catch (e) {} mp.peer = null; mp.ready = false; }
+  if (state !== 'title') { reset(); state = 'title'; }
+  mp.screen = 'menu'; mp.msg = msg; mp.busy = false; mp.rooms = {};
+  drawLobby();
+  if (window.Peer) browse();
+}
+
+// ---------- a guest hears from the opener
+function guestData(c, m) {
+  if (!m) return;
+  if (mp.joining && mp.joining.c === c) {
+    if (m.t === 'full') return joinFailed(c, 'That room is full.');
+    if (m.t !== 'welcome') return;
+    mp.joining = null; mp.busy = false; mp.msg = '';
+    net = { role: 'guest', room: clamp(num(m.room, 1) | 0, 1, MP_ROOMS), conn: c, playing: false, won: false, sendT: 0, synced: false, lastSnap: performance.now() };
+    myId = clamp(num(m.id, 1) | 0, 1, MP_MAX - 1); others = [];
+    mp.screen = 'room'; drawLobby();
+    if (m.playing) { net.playing = true; startPlay(); }
+    return;
+  }
+  if (!net || net.role !== 'guest' || net.conn !== c) return;
+  if (m.t === 's') applySnapshot(m);
+  else if (m.t === 'shot') {
+    if (AREA_IDS.includes(m.ar) && num(m.id, -1) !== myId)
+      spawnShot({ id: num(m.id, -1), x: clamp(num(m.x), 0, W), y: clamp(num(m.y), 0, H), a: num(m.a), ar: m.ar });
+  } else if (m.t === 'cs') {
+    const area = areas[m.ar], z = area && m.ar !== 'outside' ? area.cops[num(m.i, -1)] : null;
+    if (!z) return;
+    z.flash = 0.09;
+    bullets.push({ cop: true, area: m.ar, x: num(m.x), y: num(m.y), vx: clamp(num(m.vx), -400, 400), vy: clamp(num(m.vy), -400, 400), life: 3 });
+    if (m.ar === cur && state !== 'title') sfx.copShot();
+  } else if (m.t === 'win') {
+    if (state !== 'won' && state !== 'title') { state = 'won'; winT = 0; sfx.win(); }
+  }
+}
+
+function applySnapshot(m) {
+  if (!Array.isArray(m.L) || !Array.isArray(m.P) || !m.c) return;
+  net.lastSnap = performance.now();
+  if (m.pl && state === 'title') { net.playing = true; startPlay(); }
+  const first = !net.synced; net.synced = true;
+  if (m.won && state !== 'won' && state !== 'title') { state = 'won'; winT = 0; sfx.win(); }
+  // front door
+  const d = clamp(num(m.d), 0, 1);
+  if (d > door.open) {
+    if (door.open === 0 && !door.opening && cur === 'outside' && !first && state === 'play') sfx.door();
+    door.open = d;
+  }
+  door.opening = door.open > 0 && door.open < 1;
+  // loot
+  loots.forEach((L, i) => {
+    const v = num(m.L[i]);
+    if (v >= 2) { if (!L.stolen) lootStolen(L, first); }
+    else if (!L.stolen) L.progress = clamp(v, 0, 1);
+  });
+  // officers
+  for (const id of ['f1', 'f2']) {
+    const list = Array.isArray(m.c[id]) ? m.c[id] : [];
+    areas[id].cops.forEach((z, i) => {
+      const a = list[i];
+      if (!Array.isArray(a) || z.dead) return;
+      const here = id === cur && !first && state !== 'title', hp = num(a[4]) | 0;
+      z.tx = clamp(num(a[0], z.x), 0, W); z.ty = clamp(num(a[1], z.y), 0, H); z.tang = num(a[2], z.ang);
+      if (first || Math.hypot(z.tx - z.x, z.ty - z.y) > 90) { z.x = z.tx; z.y = z.ty; z.ang = z.tang; }
+      const chase = !!a[3];
+      if (chase && z.state !== 'chase' && here) sfx.alert();
+      z.state = chase ? 'chase' : 'patrol';
+      if (hp < z.hp && hp > 0 && here) { z.hurtT = 0.14; sfx.hit(); }
+      z.hp = hp;
+      z.sus = clamp(num(a[5]), 0, 1); z.alertT = num(a[6]); z.confusedT = num(a[7]); z.moving = !!a[8];
+      if (hp <= 0) {
+        z.dead = true; z.x = z.tx; z.y = z.ty;
+        areas[id].corpses.push({ x: z.x, y: z.y, ang: z.tang + Math.PI });
+        if (here) { sfx.kill(); burst(z.x, z.y, 1.2, 16, '#ffe27a', 20, 110, 0.03, 0.07, 0.3, 0.8); }
+      }
+    });
+  }
+  // the other players
+  const seen = new Set(), before = others.length;
+  for (const a of m.P) {
+    if (!Array.isArray(a)) continue;
+    const id = num(a[0], -1) | 0;
+    if (id < 0 || id >= MP_MAX || id === myId || seen.has(id)) continue;
+    seen.add(id);
+    let o = others.find(o => o.id === id);
+    if (!o) { o = makeOther(id); others.push(o); if (!first && state === 'play') say(`Player ${id + 1} joined the heist!`, 4); }
+    const area = AREA_IDS[num(a[4]) | 0] || 'outside';
+    o.tx = clamp(num(a[1], o.tx), 0, W); o.ty = clamp(num(a[2], o.ty), 0, H); o.tang = num(a[3], o.tang);
+    if (area !== o.area || o.fresh) { o.x = o.tx; o.y = o.ty; o.ang = o.tang; o.fresh = false; }
+    o.area = area; o.hp = clamp(num(a[5]) | 0, 0, MAX_HP);
+    o.moving = !!(num(a[6]) & 1); o.away = !!(num(a[6]) & 2);
+  }
+  others = others.filter(o => seen.has(o.id));
+  if (others.length !== before && mp.screen === 'room') drawLobby();
+}
+
+// glide the other players and (for guests) the officers towards where they were last reported
+function smoothOthers(dt) {
+  const k = Math.min(1, dt * 14);
+  for (const o of others) {
+    o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; o.ang += angDiff(o.tang, o.ang) * k;
+    if (o.moving) o.walk += dt * 11;
+    o.flash = Math.max(0, o.flash - dt);
+  }
+}
+function smoothCops(dt) {
+  const k = Math.min(1, dt * 12);
+  for (const id of ['f1', 'f2']) for (const z of areas[id].cops) {
+    if (z.dead) continue;
+    z.phase += dt;
+    z.hurtT = Math.max(0, z.hurtT - dt); z.flash = Math.max(0, z.flash - dt);
+    z.alertT = Math.max(0, z.alertT - dt); z.confusedT = Math.max(0, z.confusedT - dt);
+    if (z.tx === undefined) continue;
+    z.x += (z.tx - z.x) * k; z.y += (z.ty - z.y) * k; z.ang += angDiff(z.tang, z.ang) * k;
+  }
+}
+
+// runs every frame while you are in a room
+function netTick(dt) {
+  const now = performance.now();
+  net.sendT -= dt;
+  if (net.role === 'host') {
+    for (const o of others.slice()) if (now - o.last > 20000) dropPlayer(o.conn);
+    if (net.sendT <= 0) { net.sendT = 1 / 15; sendSnapshot(); }
+  } else {
+    if (now - net.lastSnap > 20000) return leaveRoom('Lost the connection to the room.');
+    if (net.sendT <= 0) {
+      net.sendT = 1 / 15;
+      netSend({ t: 'p', x: Math.round(player.x), y: Math.round(player.y), a: +player.ang.toFixed(2), ar: cur,
+                hp: state === 'dead' ? 0 : player.hp, f: (player.moving ? 1 : 0) | (state !== 'play' || trans ? 2 : 0) });
+    }
+  }
+}
+addEventListener('pagehide', () => { if (mp.peer) { try { mp.peer.destroy(); } catch (e) {} } });
+
+// ============================================================
 //  Input + main loop
 // ============================================================
 addEventListener('keydown', e => {
@@ -1569,8 +2134,12 @@ addEventListener('keydown', e => {
   if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
   initAudio();
   if (k === 'Space' && !e.repeat) {
-    if (state === 'title') { state = 'play'; player.cool = 0.4; }
-    else if (state === 'dead' && deadT > 0.8) { reset(); state = 'play'; }
+    if (state === 'title') {
+      if (!mp.screen) { state = 'play'; player.cool = 0.4; }
+      else if (mp.screen === 'room' && net && net.role === 'host') hostStart();
+    } else if (state === 'dead' && deadT > 0.8) {
+      if (net) respawn(); else { reset(); state = 'play'; }
+    }
   }
   keys[k] = true;
 });
@@ -1593,11 +2162,24 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
+// browsers stop drawing a tab you are not looking at; while you are in a room the game
+// keeps ticking anyway, so the police keep moving and nobody gets dropped
+let keepAlive = true;
+setInterval(() => {
+  const now = performance.now();
+  if (!keepAlive || !net || now - last < 400) return;
+  let d = Math.min(1.5, (now - last) / 1000);
+  last = now;
+  while (d > 0) { update(Math.min(0.033, d)); d -= 0.033; }
+}, 250);
+
 // small hook for testing from the console
 window.__game = {
   get state() { return state; }, get cur() { return cur; }, get player() { return player; },
   get loots() { return loots; }, get lootCount() { return lootCount; }, get door() { return door; },
   get trans() { return trans; }, get glError() { return glError; }, areas, keys, update, render,
+  get net() { return net; }, get others() { return others; }, get myId() { return myId; }, get bullets() { return bullets; }, mp,
+  set keepAlive(v) { keepAlive = v; },
 };
 </script>
 </body>
