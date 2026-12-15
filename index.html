@@ -132,7 +132,7 @@ const UPSTAIRS = [
 const HOUSE = { c0: 6, c1: 23, r0: 2, r1: 11 };
 const TREES = [[3,3],[2,8],[4,13],[26,4],[27,9],[25,14],[9,15],[21,16],[3,17],[26,17],[10,13],[19,13]];
 
-function buildOutsideGrid(kind) {      // 0 house, 1 museum, 2 bank, 3 jewelry store, 4 toy store, 5 castle, 6 pyramid
+function buildOutsideGrid(kind) {      // 0 house, 1 museum, 2 bank, 3 jewelry store, 4 toy store, 5 castle, 6 pyramid, 7 candy factory
   const g = [];
   for (let r = 0; r < ROWS; r++) {
     const row = [];
@@ -160,6 +160,7 @@ function buildOutsideGrid(kind) {      // 0 house, 1 museum, 2 bank, 3 jewelry s
     g[14][11] = 'O'; g[14][18] = 'O';
     for (const c of [12, 13, 16, 17]) g[12][c] = 'H';
   }
+  if (kind === 7) { g[14][11] = 'O'; g[14][18] = 'O'; }                             // giant lollipops
   return g;
 }
 const toGrid = rows => rows.map(s => {
@@ -176,19 +177,22 @@ const areas = {
 // museum pieces: S statue  G glass case  N bench  M pillar  I front desk  X dinosaur stand  O porch column
 // bank pieces: Q teller counter  R rope post  L deposit boxes  Z vault door  g gold pallet  a cash machine
 // jewelry store pieces: J glass jewelry counter  j display tower  w workbench  u necklace bust
-const SOLID  = new Set(['#','K','T','C','t','b','B','P','d','W','A','1','2','3','4','5','6','7','8','9','H','F','Y','S','G','N','M','I','X','O','Q','R','L','Z','g','a','J','j','w','u','e','o','k','h','v','y','x','f','q','r','c','m','s','i','l','n','0']);
+const SOLID  = new Set(['#','K','T','C','t','b','B','P','d','W','A','1','2','3','4','5','6','7','8','9','H','F','Y','S','G','N','M','I','X','O','Q','R','L','Z','g','a','J','j','w','u','e','o','k','h','v','y','x','f','q','r','c','m','s','i','l','n','0','!','@','$','%','&','*','+','~','^']);
+// candy factory pieces: % candy machine  & giant lollipop  * gumball machine  + conveyor belt  ~ chocolate fountain  ^ sugar sacks
 // pyramid pieces: m mummy case  s stone coffin  i jackal statue  l clay jars  n giant seated statue
 // castle pieces: x suit of armour  f fire bowl  q throne  r barrel  c weapon rack
 // toy store pieces: e toy shelf  o ball bin  k block tower  h giant teddy  v arcade machine  y rocking horse
-const OPAQUE = new Set(['#','b','W','H','Y','M','O','L','Z','a','e','v','n']);  // tall things: block sight and bullets
-const LOOT_TILES = '1234567890';
+const OPAQUE = new Set(['#','b','W','H','Y','M','O','L','Z','a','e','v','n','%']);  // tall things: block sight and bullets
+const LOOT_TILES = '1234567890!@$';       // a level's robberies, first to thirteenth
 const LOOT_NAMES = { 1: 'CASH JAR', 2: 'LAPTOP', 3: 'JEWELRY', 4: 'SAFE', 5: 'PAINTING', 6: 'ANCIENT VASE', 7: 'GOLDEN CROWN', 8: 'DIAMOND', 9: 'GOLD STATUE',
   10: 'CASH DRAWER', 11: 'MONEY BAGS', 12: 'DEPOSIT BOX', 13: 'BRIEFCASE', 14: 'GOLD BARS', 15: 'VAULT CASH',
   16: 'NECKLACE', 17: 'RINGS', 18: 'WATCHES', 19: 'EMERALD', 20: 'PEARLS', 21: 'GIANT RUBY',
   22: 'TEDDY BEAR', 23: 'TOY ROBOT', 24: 'TRAIN SET', 25: 'TOY ROCKET', 26: 'GAME CONSOLE', 27: 'GOLDEN CAR',
   28: 'GOLDEN GOBLET', 29: "KNIGHT'S SHIELD", 30: 'TREASURE CHEST', 31: 'ROYAL SWORD', 32: 'CRYSTAL BALL', 33: "KING'S CROWN",
   34: 'BLUE SCARAB', 35: 'GOLDEN ANKH', 36: 'CAT STATUE', 37: 'ANCIENT SCROLL', 38: 'MAGIC AMULET',
-  39: 'ROYAL STAFF', 40: 'GOLDEN BOAT', 41: 'GOLDEN COBRA', 42: 'SUN DISC', 43: "PHARAOH'S MASK" };
+  39: 'ROYAL STAFF', 40: 'GOLDEN BOAT', 41: 'GOLDEN COBRA', 42: 'SUN DISC', 43: "PHARAOH'S MASK",
+  44: 'RAINBOW LOLLIPOP', 45: 'GIANT CHOCOLATE BAR', 46: 'GUMMY BEAR', 47: 'CANDY CANE', 48: 'CUPCAKE', 49: 'JELLY BEAN JAR', 50: 'PINK DONUT',
+  51: 'ICE CREAM CONE', 52: 'COTTON CANDY', 53: 'GIANT CAKE', 54: 'SECRET RECIPE', 55: 'BOX OF CHOCOLATES', 56: 'GOLDEN GUMBALL' };
 
 // ---- level 2: the museum
 const MUSEUM_GROUND = [
@@ -466,6 +470,52 @@ const PYR_UPSTAIRS = [
   '##############################',
 ];
 
+// ---- level 8: the candy factory (its tiles 1-9, 0, !, @ and $ are robberies 44-56)
+const CANDY_GROUND = [
+  '##############################',
+  '#^^..^^#&.............&#.#UU##',
+  '#......#....+++6+++....#.#UU##',
+  '#......#..%.........%..#.....#',
+  '#..2...........1.............#',
+  '#......#..%.........%..#.*...#',
+  '#^....^#...............#.....#',
+  '#......#&.............&#.&.&.#',
+  '###.####M.............M###.###',
+  '#............................#',
+  '#............................#',
+  '#####.###M...........M###.####',
+  '#^^...^^#.............#ee..ee#',
+  '#.......#..*.......*..#......#',
+  '#.~~....#.............#..4...#',
+  '#..3.......5.......7........^#',
+  '#.~~....#.............#......#',
+  '#.......#..*.......*..#o....o#',
+  '#^^...^^#.&.........&.#ee..ee#',
+  '##############EE##############',
+];
+const CANDY_UPSTAIRS = [
+  '##############################',
+  '#KKK.KKK....#%.&...&.%#^^#VV##',
+  '#...........#.........#..#VV##',
+  '#...........#.........#......#',
+  '#....8......#.........#......#',
+  '#...........#.++...9..#......#',
+  '#.^^.....&..#.........#.*....#',
+  '#...........#.........#......#',
+  '#####..#########.########.####',
+  '#............................#',
+  '#............................#',
+  '###.##########..##########.###',
+  '#......#M............M#e....e#',
+  '#b...TT#..&........&..#......#',
+  '#......#.....~...~....#..@...#',
+  '#.!....#.%.....0....%.#.....^#',
+  '#......#..............#......#',
+  '#b.....#..&........&..#......#',
+  '#.....P#M......$.....M#oo...*#',
+  '##############################',
+];
+
 // each level: its two floors, what the places are called, and where the officers start and walk
 const LEVELS = [
   { title: 'THE HOUSE', done: 'FIRST LEVEL COMPLETE', place: 'house', ground: GROUND, upstairs: UPSTAIRS,
@@ -503,9 +553,13 @@ const LEVELS = [
     names: ['DESERT SANDS', 'GRAND GALLERY', 'BURIAL CHAMBERS'],
     cops: { f1: [[20,9,[[2,9],[14,10],[15,6],[10,2],[21,6],[27,10]]], [4,15,[[5,13],[5,17],[10,12],[20,12],[26,15],[25,17]]], [3,3,[[3,2],[4,6],[12,6],[20,2],[26,6],[18,7]]], [3,17,[[3,17],[5,13],[3,10],[12,9],[5,15]]], [26,4,[[26,4],[27,10],[18,9],[26,6]]]],
             f2: [[5,9,[[2,10],[27,9],[14,10],[8,4]]], [14,16,[[10,15],[19,15],[15,13],[12,17],[18,13]]], [17,3,[[17,3],[14,7],[20,6],[26,9],[26,15],[27,17]]], [9,3,[[9,3],[2,4],[9,7],[3,12],[4,16]]], [26,5,[[26,5],[24,4],[26,9],[20,10],[27,6]]]] } },
+  { title: 'THE CANDY FACTORY', done: 'EIGHTH LEVEL COMPLETE', place: 'candy factory', ground: CANDY_GROUND, upstairs: CANDY_UPSTAIRS, lootBase: 43,
+    names: ['CANDY LANE', 'FACTORY FLOOR', 'SWEET ROOMS'],
+    cops: { f1: [[20,9,[[2,9],[14,10],[15,6],[10,2],[21,6],[27,10]]], [4,15,[[5,13],[5,17],[10,12],[20,12],[26,15],[25,17]]], [3,3,[[3,2],[4,6],[12,6],[20,2],[26,6],[18,7]]], [3,17,[[3,17],[5,13],[3,10],[12,9],[5,15]]], [26,4,[[26,4],[27,10],[18,9],[26,6]]], [12,4,[[12,4],[18,4],[13,7],[17,1],[9,4]]], [26,16,[[26,16],[24,15],[27,13],[25,16],[16,10]]]],
+            f2: [[5,9,[[2,10],[27,9],[14,10],[8,4]]], [14,16,[[10,15],[19,15],[15,13],[12,17],[18,13]]], [17,3,[[17,3],[14,7],[20,6],[26,9],[26,15],[27,17]]], [9,3,[[9,3],[2,4],[9,7],[3,12],[4,16]]], [26,5,[[26,5],[24,4],[26,9],[20,10],[27,6]]], [4,14,[[4,14],[3,17],[4,12],[10,9],[20,9]]]] } },
 ];
 let level = 0;
-const NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen'];
 
 // ============================================================
 //  Helpers
@@ -691,7 +745,7 @@ function reset() {
     const g = areas[id].grid;
     for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
       if (LOOT_TILES.includes(g[r][c]))
-        loots.push({ id: (+g[r][c] || 10) + (LEVELS[level].lootBase || 0), area: id, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, progress: 0, stolen: false });
+        loots.push({ id: LOOT_TILES.indexOf(g[r][c]) + 1 + (LEVELS[level].lootBase || 0), area: id, c, r, x: (c + 0.5) * TILE, y: (r + 0.5) * TILE, progress: 0, stolen: false });
   }
   loots.sort((a, b) => a.id - b.id);
   lootCount = 0;
@@ -1170,6 +1224,13 @@ function furniture(B, G, c, r, t) {
     }
     return;
   }
+  if (level === 7 && LOOT_TILES.includes(t)) {  // the candy factory: white stands with candy stripes
+    B.box(c + 0.16, 0, r + 0.16, c + 0.84, 0.08, r + 0.84, C('#ff7eb6'));
+    B.box(c + 0.24, 0.08, r + 0.24, c + 0.76, 0.77, r + 0.76, C('#fbf7f2'));
+    for (const y of [0.24, 0.5]) B.box(c + 0.235, y, r + 0.235, c + 0.765, y + 0.09, r + 0.765, C('#e8334a'));
+    B.box(c + 0.18, 0.77, r + 0.18, c + 0.82, 0.85, r + 0.82, C('#ff7eb6'));
+    return;
+  }
   if (level === 6 && LOOT_TILES.includes(t)) {  // the pyramid: sandstone stands with a gold top
     const h = t === '0' ? 1.0 : 0.9;
     B.box(c + 0.14, 0, r + 0.14, c + 0.86, 0.1, r + 0.86, C('#a88a52'), 8);
@@ -1345,9 +1406,10 @@ function furniture(B, G, c, r, t) {
     if (l) B.box(c + 0.1, 0, r + 0.3, c + 0.18, 0.34, r + 0.7, C('#2b2b30'));
     if (rt) B.box(c + 0.82, 0, r + 0.3, c + 0.9, 0.34, r + 0.7, C('#2b2b30'));
   } else if (t === 'M') {                       // marble pillar, floor to ceiling
-    const pyr = level === 6, cap = C(pyr ? '#a88a52' : '#cfcabd');
+    const pyr = level === 6, candy = level === 7, cap = C(candy ? '#ff7eb6' : pyr ? '#a88a52' : '#cfcabd');
     B.box(c + 0.14, 0, r + 0.14, c + 0.86, 0.2, r + 0.86, cap);
-    B.box(c + 0.24, 0.2, r + 0.24, c + 0.76, WALL_H - 0.2, r + 0.76, C(pyr ? '#d8c08c' : '#eeeade'));
+    B.box(c + 0.24, 0.2, r + 0.24, c + 0.76, WALL_H - 0.2, r + 0.76, C(candy ? '#fbf7f2' : pyr ? '#d8c08c' : '#eeeade'));
+    if (candy) for (let k = 0; k < 5; k++) B.box(c + 0.235, 0.34 + k * 0.44, r + 0.235, c + 0.765, 0.56 + k * 0.44, r + 0.765, C('#e8334a'));   // a candy-cane pillar
     B.box(c + 0.14, WALL_H - 0.2, r + 0.14, c + 0.86, WALL_H, r + 0.86, cap);
     if (pyr) ['#1f5fb0', '#d9a938', '#b3202e'].forEach((col, k) => B.box(c + 0.23, 1.2 + k * 0.14, r + 0.23, c + 0.77, 1.3 + k * 0.14, r + 0.77, C(col)));
   } else if (t === 'I') {                       // front desk
@@ -1642,6 +1704,69 @@ function furniture(B, G, c, r, t) {
     for (let k = 0; k < 4; k++) bx(0.12, 1.8 + k * 0.165, 0.24, 0.46, 1.965 + k * 0.165, 0.76, k % 2 ? gold : blue);
     bx(0.5, 1.66, 0.45, 0.56, 1.86, 0.55, gold);
     bx(0.5, 2.08, 0.37, 0.505, 2.14, 0.46, C('#15131a')); bx(0.5, 2.08, 0.54, 0.505, 2.14, 0.63, C('#15131a'));
+  } else if (t === '%') {                       // candy machine with a pipe up to the ceiling
+    const body = C(['#ff7eb6', '#5ec8ff', '#c77dff'][(c + r) % 3]), steel = C('#c9cdd6');
+    B.box(c + 0.1, 0, r + 0.1, c + 0.9, 1.2, r + 0.9, body);
+    B.box(c + 0.07, 0, r + 0.07, c + 0.93, 0.12, r + 0.93, C('#3a3f4a'));
+    B.box(c + 0.25, 0.55, r + 0.09, c + 0.75, 0.98, r + 0.91, C('#fff3d6'), 9);
+    B.box(c + 0.09, 0.55, r + 0.25, c + 0.91, 0.98, r + 0.75, C('#fff3d6'), 9);
+    for (let i = 0; i < 3; i++) {
+      const col = C(TOY_COLS[(i * 2 + c) % 6]);
+      B.box(c + 0.3 + i * 0.15, 0.62 + (i % 2) * 0.14, r + 0.085, c + 0.4 + i * 0.15, 0.72 + (i % 2) * 0.14, r + 0.915, col, 9);
+      B.box(c + 0.085, 0.62 + (i % 2) * 0.14, r + 0.3 + i * 0.15, c + 0.915, 0.72 + (i % 2) * 0.14, r + 0.4 + i * 0.15, col, 9);
+    }
+    B.box(c + 0.2, 0.26, r + 0.09, c + 0.3, 0.36, r + 0.91, C('#ff4a40'), 9); B.box(c + 0.36, 0.26, r + 0.09, c + 0.46, 0.36, r + 0.91, C('#8dffa0'), 9);
+    B.box(c + 0.18, 1.2, r + 0.18, c + 0.82, 1.34, r + 0.82, steel);
+    B.box(c + 0.3, 1.34, r + 0.3, c + 0.7, 1.7, r + 0.7, C('#e3e6ec'));
+    B.box(c + 0.43, 1.7, r + 0.43, c + 0.57, WALL_H, r + 0.57, steel);
+  } else if (t === '&') {                       // giant lollipop
+    const col = C(TOY_COLS[(c * 3 + r) % 6]), white = C('#fbf7f2');
+    B.box(c + 0.34, 0, r + 0.34, c + 0.66, 0.06, r + 0.66, white);
+    B.box(c + 0.47, 0.06, r + 0.47, c + 0.53, 1.15, r + 0.53, white);
+    for (const [a, d, cc] of [[0.35, 0.04, col], [0.25, 0.05, white], [0.15, 0.06, col], [0.06, 0.07, white]]) {
+      B.box(c + 0.5 - a, 1.45 - a, r + 0.5 - d, c + 0.5 + a, 1.45 + a, r + 0.5 + d, cc);
+      B.box(c + 0.5 - d, 1.45 - a, r + 0.5 - a, c + 0.5 + d, 1.45 + a, r + 0.5 + a, cc);
+    }
+  } else if (t === '*') {                       // gumball machine
+    const red = C('#e8334a');
+    B.box(c + 0.3, 0, r + 0.3, c + 0.7, 0.12, r + 0.7, red);
+    B.box(c + 0.44, 0.12, r + 0.44, c + 0.56, 0.7, r + 0.56, red);
+    B.box(c + 0.3, 0.7, r + 0.3, c + 0.7, 0.95, r + 0.7, red);
+    B.box(c + 0.44, 0.76, r + 0.28, c + 0.56, 0.86, r + 0.72, C('#c9cdd6')); B.box(c + 0.28, 0.76, r + 0.44, c + 0.72, 0.86, r + 0.56, C('#c9cdd6'));
+    B.box(c + 0.24, 0.95, r + 0.24, c + 0.76, 1.45, r + 0.76, C('#d6eef5'));
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      const col = C(TOY_COLS[(i * 2 + j * 3 + c + r) % 6]), a = 0.29 + i * 0.15, y = 0.99 + j * 0.15;
+      B.box(c + a, y, r + 0.235, c + a + 0.1, y + 0.1, r + 0.765, col, 9);
+      B.box(c + 0.235, y, r + a, c + 0.765, y + 0.1, r + a + 0.1, col, 9);
+    }
+    B.box(c + 0.34, 1.45, r + 0.34, c + 0.66, 1.53, r + 0.66, red);
+  } else if (t === '+') {                       // conveyor belt carrying sweets
+    const l = sameAs(-1, 0, '+') ? 0 : 0.04, rt = sameAs(1, 0, '+') ? 0 : 0.04;
+    B.box(c + l, 0.55, r + 0.2, c + 1 - rt, 0.7, r + 0.8, C('#3a3f4a'));
+    B.box(c + l, 0.6, r + 0.195, c + 1 - rt, 0.64, r + 0.805, C('#ffd84a'));
+    B.box(c + l, 0.7, r + 0.25, c + 1 - rt, 0.72, r + 0.75, C('#22252c'));
+    B.box(c + 0.44, 0, r + 0.24, c + 0.56, 0.55, r + 0.32, C('#59606e')); B.box(c + 0.44, 0, r + 0.68, c + 0.56, 0.55, r + 0.76, C('#59606e'));
+    for (let i = 0; i < 3; i++) {
+      const x = c + 0.18 + i * 0.32, k = 0.06 + ((i + c) % 2) * 0.02;
+      B.box(x - k, 0.72, r + 0.5 - k, x + k, 0.72 + k * 1.6, r + 0.5 + k, C(TOY_COLS[(i * 2 + c * 3) % 6]));
+    }
+  } else if (t === '~') {                       // chocolate fountain
+    const choc = C('#6b3a1e'), dark = C('#4f2912');
+    B.box(c + 0.08, 0, r + 0.08, c + 0.92, 0.5, r + 0.92, C('#c9cdd6'));
+    B.box(c + 0.05, 0.44, r + 0.05, c + 0.95, 0.5, r + 0.95, C('#e3e6ec'));
+    B.box(c + 0.13, 0.5, r + 0.13, c + 0.87, 0.53, r + 0.87, dark);
+    B.box(c + 0.43, 0.53, r + 0.43, c + 0.57, 1.3, r + 0.57, choc);
+    B.box(c + 0.28, 0.82, r + 0.28, c + 0.72, 0.88, r + 0.72, choc);
+    B.box(c + 0.35, 1.1, r + 0.35, c + 0.65, 1.16, r + 0.65, choc);
+    B.box(c + 0.44, 1.3, r + 0.44, c + 0.56, 1.36, r + 0.56, dark);
+    for (const [dx, dz] of [[0.28, 0.45], [0.66, 0.45], [0.45, 0.28], [0.45, 0.66]]) B.box(c + dx, 0.53, r + dz, c + dx + 0.06, 0.82, r + dz + 0.06, dark);
+  } else if (t === '^') {                       // a pile of sugar sacks
+    const s1 = C('#e8dcc0'), s2 = C('#d8caa6'), pink = C('#ff7eb6');
+    B.box(c + 0.1, 0, r + 0.14, c + 0.9, 0.3, r + 0.86, s1);
+    B.box(c + 0.35, 0.08, r + 0.135, c + 0.65, 0.22, r + 0.865, pink);
+    B.box(c + 0.16, 0.3, r + 0.2, c + 0.84, 0.58, r + 0.8, s2);
+    B.box(c + 0.38, 0.37, r + 0.195, c + 0.62, 0.5, r + 0.805, pink);
+    B.box(-0.3, 0.58, -0.25, 0.3, 0.84, 0.25, s1, 0, TF(c + 0.5, 0, r + 0.5, 0.5));
   }
 }
 
@@ -1687,20 +1812,23 @@ function wallWindow(B, plane, at, dir, a0, a1, y0, y1, glass) {
 }
 
 function buildInterior(area) {
-  const B = new Batch(40000), G = area.grid, f1 = area.id === 'f1', mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, wallMat = castle || pyr ? 8 : 3;
-  const wallCol = C(pyr ? (f1 ? '#c2a268' : '#b08e58') : castle ? (f1 ? '#8f8c86' : '#857f8e') : toy ? (f1 ? '#ecd27a' : '#8fc3e6') : jew ? (f1 ? '#d9c8d0' : '#a99bb5') : bank ? (f1 ? '#c2c8cc' : '#8e98a6') : mus ? (f1 ? '#c9c2b0' : '#aaa0ba') : f1 ? '#b3a184' : '#8fa5a8');
+  const B = new Batch(40000), G = area.grid, f1 = area.id === 'f1', mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, wallMat = castle || pyr ? 8 : 3;
+  const wallCol = C(candy ? (f1 ? '#f4b8d2' : '#b4e2d0') : pyr ? (f1 ? '#c2a268' : '#b08e58') : castle ? (f1 ? '#8f8c86' : '#857f8e') : toy ? (f1 ? '#ecd27a' : '#8fc3e6') : jew ? (f1 ? '#d9c8d0' : '#a99bb5') : bank ? (f1 ? '#c2c8cc' : '#8e98a6') : mus ? (f1 ? '#c9c2b0' : '#aaa0ba') : f1 ? '#b3a184' : '#8fa5a8');
   // floors
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = G[r][c];
     if (t === '#' || t === 'V') continue;
-    const tiled = mus || bank || toy || castle || pyr || (jew ? f1 : f1 ? (c >= 1 && c <= 8 && r >= 1 && r <= 7) : (c >= 10 && c <= 19 && r >= 1 && r <= 7));
-    const col = t === 'E' ? C('#77736b') : tiled ? C(pyr ? (f1 ? '#cdb783' : '#bca36f') : castle ? (f1 ? '#a8a297' : '#9d97a6') : toy ? (f1 ? '#efe6d2' : '#d6e6ee') : jew ? '#e6dcd6' : bank ? (f1 ? '#dcded8' : '#aeb6c1') : mus ? (f1 ? '#d6d2c8' : '#cdd2dc') : f1 ? '#d2ccbc' : '#b9d6dc') : C('#8f6338');
+    const tiled = mus || bank || toy || castle || pyr || candy || (jew ? f1 : f1 ? (c >= 1 && c <= 8 && r >= 1 && r <= 7) : (c >= 10 && c <= 19 && r >= 1 && r <= 7));
+    const col = t === 'E' ? C('#77736b') : tiled ? C(candy ? (f1 ? '#fbeaf1' : '#e8f6ef') : pyr ? (f1 ? '#cdb783' : '#bca36f') : castle ? (f1 ? '#a8a297' : '#9d97a6') : toy ? (f1 ? '#efe6d2' : '#d6e6ee') : jew ? '#e6dcd6' : bank ? (f1 ? '#dcded8' : '#aeb6c1') : mus ? (f1 ? '#d6d2c8' : '#cdd2dc') : f1 ? '#d2ccbc' : '#b9d6dc') : C('#8f6338');
     B.quad([c, 0, r], [c + 1, 0, r], [c + 1, 0, r + 1], [c, 0, r + 1], col, t === 'E' ? 5 : tiled ? (pyr ? 5 : 2) : 1);
   }
   // ceiling
   B.quad([0, WALL_H, 0], [COLS, WALL_H, 0], [COLS, WALL_H, ROWS], [0, WALL_H, ROWS], C('#57525f'), 0);
   // rugs
-  const rugs = pyr ? (f1
+  const rugs = candy ? (f1
+    ? [[1.5, 9.25, 27, 1.5, '#d8432f', '#ffffff'], [14.1, 12.3, 1.8, 6.6, '#d8432f', '#ffffff']]
+    : [[1.5, 9.25, 27, 1.5, '#7a2c9c', '#ffd84a'], [13.2, 13.2, 4.6, 4.6, '#ff7eb6', '#ffffff']])
+    : pyr ? (f1
     ? [[1.5, 9.25, 27, 1.5, '#1f4f8f', '#d9a938'], [14.1, 12.3, 1.8, 6.6, '#1f4f8f', '#d9a938']]
     : [[1.5, 9.25, 27, 1.5, '#8a1f2b', '#d9a938'], [14.6, 12.2, 1.8, 5.6, '#8a1f2b', '#d9a938']])
     : castle ? (f1
@@ -1772,7 +1900,7 @@ function buildInterior(area) {
   const wins = pyr ? [] : castle ? (f1
     ? [[9, 0], [13, 0], [17, 0], [21, 0], [0, 4], [0, 15], [29, 5], [29, 14], [4, 19], [11, 19], [18, 19], [25, 19]]
     : [[10, 0], [17, 0], [0, 4], [0, 15], [29, 5], [29, 15], [3, 19], [11, 19], [18, 19], [26, 19]])
-    : jew || toy ? (f1
+    : jew || toy || candy ? (f1
     ? [[9, 0], [13, 0], [17, 0], [21, 0], [0, 4], [0, 15], [29, 5], [29, 15], [4, 19], [11, 19], [18, 19], [25, 19]]
     : [[10, 0], [17, 0], [0, 4], [0, 15], [29, 5], [29, 15], [3, 19], [11, 19], [18, 19], [26, 19]])
     : bank ? (f1
@@ -1862,6 +1990,7 @@ const SIGN_FONT = {
   G: ['.XXX', 'X...', 'X.XX', 'X..X', '.XXX'], E: ['XXXX', 'X...', 'XXX.', 'X...', 'XXXX'],
   M: ['X..X', 'XXXX', 'XXXX', 'X..X', 'X..X'], S: ['.XXX', 'X...', '.XX.', '...X', 'XXX.'],
   T: ['XXXX', '.XX.', '.XX.', '.XX.', '.XX.'], O: ['.XX.', 'X..X', 'X..X', 'X..X', '.XX.'], Y: ['X..X', 'X..X', '.XX.', '.XX.', '.XX.'],
+  C: ['.XXX', 'X...', 'X...', 'X...', '.XXX'], D: ['XXX.', 'X..X', 'X..X', 'X..X', 'XXX.'],
 };
 function signText(B, text, cx, yTop, z, col) {
   const x0 = cx - (text.length * 0.84 - 0.2) / 2;
@@ -1910,15 +2039,53 @@ function buildOutside() {
   }
   // ---- the house: two storeys with a hole for the front door
   const x0 = HOUSE.c0, x1 = HOUSE.c1 + 1, z0 = HOUSE.r0, z1 = HOUSE.r1 + 1, top = 5.2, ridge = 7.7, zm = (z0 + z1) / 2;
-  const mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, wm = castle || pyr ? 8 : mus || bank || jew ? 5 : 7;
-  const siding = C(pyr ? '#c9a86a' : castle ? '#8d8f96' : toy ? '#e3b84a' : jew ? '#b79aa8' : bank ? '#8c96a3' : mus ? '#b9b3a4' : '#8b8474'), trim = C('#d7cfba');
+  const mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, wm = castle || pyr ? 8 : mus || bank || jew ? 5 : 7;
+  const siding = C(candy ? '#f2a3c4' : pyr ? '#c9a86a' : castle ? '#8d8f96' : toy ? '#e3b84a' : jew ? '#b79aa8' : bank ? '#8c96a3' : mus ? '#b9b3a4' : '#8b8474'), trim = C('#d7cfba');
   B.box(x0, 0, z0, 14, top, z1, siding, wm);
   B.box(16, 0, z0, x1, top, z1, siding, wm);
   B.box(14, 2.2, z0, 16, top, z1, siding, wm);
   B.box(14, 0, 11.0, 16, 2.2, 11.03, C('#120c08'));                 // dark hallway behind the doors
   B.quad([14, 0.011, 11], [16, 0.011, 11], [16, 0.011, 12], [14, 0.011, 12], C('#8f6338'), 1);
   B.box(x0 - 0.02, 2.55, z0 - 0.02, x1 + 0.02, 2.7, z1 + 0.02, C(pyr ? '#a88a52' : '#6d6759'));   // band between the floors
-  if (pyr) {
+  if (candy) {
+    // a roof covered in dripping white icing, giant gumdrops, two candy-cane smokestacks, a striped awning, a CANDY sign and two giant lollipops
+    const icing = C('#fff7fb'), red = C('#e8334a'), white = C('#fbf7f2');
+    B.box(x0 - 0.3, top, z0 - 0.3, x1 + 0.3, top + 0.35, z1 + 0.3, icing);
+    for (let i = 0; i < 18; i++) {
+      const dx = x0 - 0.2 + i * 1.03, d = 0.25 + ((i * 7) % 4) * 0.16;
+      B.box(dx, top - d, z1 + 0.2, dx + 0.5, top, z1 + 0.3, icing);
+      B.box(dx, top - d * 0.7, z0 - 0.3, dx + 0.5, top, z0 - 0.2, icing);
+    }
+    B.box(x0 - 0.03, 0, z0 - 0.03, x1 + 0.03, 0.5, z1 + 0.03, C('#c2477a'));
+    for (const [gx, gz, k] of [[8.2, 9.6, 0], [11.5, 4.2, 2], [15, 8.6, 4], [18.6, 4.4, 3], [21.8, 9.4, 1], [15, 3.6, 5]]) {
+      B.box(gx - 0.65, top + 0.35, gz - 0.65, gx + 0.65, top + 1.0, gz + 0.65, C(TOY_COLS[k]));
+      B.box(gx - 0.45, top + 1.0, gz - 0.45, gx + 0.45, top + 1.4, gz + 0.45, C(TOY_COLS[k]));
+    }
+    for (const sx of [9.2, 20.8]) {             // candy-cane smokestacks puffing pink clouds
+      for (let k = 0; k < 8; k++) B.box(sx - 0.45, top + 0.35 + k * 0.5, 6.05, sx + 0.45, top + 0.85 + k * 0.5, 6.95, k % 2 ? white : red);
+      B.box(sx - 0.55, top + 4.35, 5.95, sx + 0.55, top + 4.55, 7.05, white);
+      B.box(sx - 0.5, top + 4.9, 6.1, sx + 0.4, top + 5.5, 7.0, C('#ffb8dd'));
+      B.box(sx - 0.2, top + 5.7, 5.9, sx + 0.9, top + 6.5, 6.9, C('#ffc9e4'));
+      B.box(sx + 0.3, top + 6.8, 6.2, sx + 1.3, top + 7.5, 7.1, C('#ffd9ec'));
+    }
+    for (let i = 0; i < 20; i++) {
+      const ax = 10 + i * 0.5, col = C(i % 2 ? '#fbf7f2' : '#ff5a8a');
+      B.box(ax, 2.78, z1, ax + 0.5, 2.9, z1 + 0.7, col);
+      B.box(ax, 2.62, z1 + 0.7, ax + 0.5, 2.74, z1 + 1.4, col);
+      B.box(ax, 2.4, z1 + 1.36, ax + 0.5, 2.62, z1 + 1.4, col);
+    }
+    B.box(12.3, 3.0, z1, 17.7, 4.25, z1 + 0.12, C('#4a1f3a'));
+    B.box(12.22, 2.94, z1, 17.78, 3.0, z1 + 0.16, white); B.box(12.22, 4.25, z1, 17.78, 4.31, z1 + 0.16, white);
+    [...'CANDY'].forEach((ch, n) => signText(B, ch, 15 + (n - 2) * 0.84, 4.03, z1 + 0.12, C(['#ff5a8a', '#ffd84a', '#8dffa0', '#5ec8ff', '#ffb8dd'][n])));
+    for (const [lx, k] of [[11.5, 0], [18.5, 2]]) {   // giant lollipops beside the path
+      B.box(lx - 0.3, 0, 14.2, lx + 0.3, 0.12, 14.8, white);
+      B.box(lx - 0.08, 0.12, 14.42, lx + 0.08, 2.3, 14.58, white);
+      for (const [a, d, cc] of [[0.8, 0.08, C(TOY_COLS[k])], [0.6, 0.1, white], [0.4, 0.12, C(TOY_COLS[k])], [0.2, 0.14, white]]) {
+        B.box(lx - a, 3.0 - a, 14.5 - d, lx + a, 3.0 + a, 14.5 + d, cc);
+        B.box(lx - d, 3.0 - a, 14.5 - a, lx + d, 3.0 + a, 14.5 + a, cc);
+      }
+    }
+  } else if (pyr) {
     // a step pyramid with a glowing gold tip, a painted gateway and two obelisks
     const sand2 = C('#b8985c'), pale = C('#dcc089'), gold = C('#ffd84a'), blue = C('#1f5fb0'), glyph = ['#1f5fb0', '#b3202e', '#d9a938', '#2f8f4e'];
     for (let i = 0; i < 8; i++) {
@@ -2115,7 +2282,7 @@ function buildOutside() {
   const xs = pyr ? [] : [7.4, 10.8, 17.8, 21.2];        // a pyramid has no windows
   xs.forEach((x, i) => {
     wallWindow(B, 'z', z1, 1, x, x + 1.4, 3.45, 4.55, i === 1 && !castle ? green : dark);
-    wallWindow(B, 'z', z1, 1, x, x + 1.4, 0.9, 2.0, jew || toy ? C('#ffdf9a') : dark);       // the shop windows are lit
+    wallWindow(B, 'z', z1, 1, x, x + 1.4, 0.9, 2.0, jew || toy || candy ? C('#ffdf9a') : dark);       // the shop windows are lit
     wallWindow(B, 'z', z0, -1, x, x + 1.4, 3.45, 4.55, dark);
     wallWindow(B, 'z', z0, -1, x, x + 1.4, 0.9, 2.0, dark);
   });
@@ -2707,6 +2874,78 @@ function addLoot(L) {
       b(0.06, 0.02, -0.03, 0.1, 0.18, 0.03, blue);
       b(0.05, 0.5, -0.02, 0.09, 0.64, 0.02, gold); b(0.09, 0.57, -0.015, 0.096, 0.61, 0.015, C('#ff2f4f'), 9);
     }
+  } else if (L.id >= 44 && L.id <= 56) {        // the candy factory's sweets
+    const y0 = 0.85, a = time * (0.6 + (L.id % 4) * 0.15), T = TF(x, 0, z, a), T2 = TF(x, 0, z, a + Math.PI / 4);
+    const red = C('#e8334a'), white = C('#fbf7f2'), pink = C('#ff7eb6'), choc = C('#6b3a1e'), gold = C('#f2c94c');
+    const b = (x0, ya, z0, x1, yb, z1, col, m, TT) => dyn.box(x0, y0 + ya, z0, x1, y0 + yb, z1, col, m || 0, TT || T);
+    if (L.id === 44) {                          // rainbow lollipop
+      b(-0.08, 0, -0.08, 0.08, 0.03, 0.08, white); b(-0.015, 0.03, -0.015, 0.015, 0.3, 0.015, white);
+      [[0.22, 0.03, '#e8334a'], [0.17, 0.036, '#ffd84a'], [0.12, 0.042, '#5fd06a'], [0.07, 0.048, '#4aa8ff']].forEach(([h, d, col]) => b(-d, 0.5 - h, -h, d, 0.5 + h, h, C(col)));
+    } else if (L.id === 45) {                   // giant chocolate bar, half unwrapped
+      b(-0.03, 0.02, -0.16, 0.03, 0.52, 0.16, choc);
+      b(-0.036, 0.02, -0.166, 0.036, 0.24, 0.166, gold); b(-0.038, 0.09, -0.168, 0.038, 0.16, 0.168, red);
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) b(-0.045, 0.265 + j * 0.085, -0.14 + i * 0.15, 0.045, 0.33 + j * 0.085, -0.01 + i * 0.15, C('#7b4526'));
+    } else if (L.id === 46) {                   // red gummy bear
+      const gum = C('#ff4a5e'), deep = C('#c9283c');
+      b(-0.09, 0.1, -0.12, 0.09, 0.4, 0.12, gum, 9);
+      b(-0.08, 0.4, -0.1, 0.08, 0.58, 0.1, gum, 9);
+      b(-0.03, 0.58, -0.11, 0.03, 0.65, -0.05, deep); b(-0.03, 0.58, 0.05, 0.03, 0.65, 0.11, deep);
+      b(-0.03, 0.24, -0.19, 0.06, 0.35, -0.12, deep); b(-0.03, 0.24, 0.12, 0.06, 0.35, 0.19, deep);
+      b(-0.02, 0, -0.12, 0.11, 0.12, -0.03, deep); b(-0.02, 0, 0.03, 0.11, 0.12, 0.12, deep);
+      b(0.08, 0.48, -0.06, 0.085, 0.51, -0.03, C('#22201c')); b(0.08, 0.48, 0.03, 0.085, 0.51, 0.06, C('#22201c'));
+    } else if (L.id === 47) {                   // candy cane
+      b(-0.08, 0, -0.08, 0.08, 0.03, 0.08, pink);
+      for (let k = 0; k < 7; k++) b(-0.03, 0.03 + k * 0.08, -0.03, 0.03, 0.11 + k * 0.08, 0.03, k % 2 ? white : red);
+      b(-0.03, 0.59, -0.03, 0.03, 0.65, 0.16, red); b(-0.03, 0.47, 0.1, 0.03, 0.59, 0.16, white);
+    } else if (L.id === 48) {                   // cupcake with a cherry on top
+      b(-0.12, 0, -0.12, 0.12, 0.16, 0.12, C('#5ec8ff'));
+      b(-0.14, 0.16, -0.14, 0.14, 0.22, 0.14, C('#c68642'));
+      b(-0.13, 0.22, -0.13, 0.13, 0.32, 0.13, pink); b(-0.09, 0.32, -0.09, 0.09, 0.4, 0.09, pink); b(-0.05, 0.4, -0.05, 0.05, 0.46, 0.05, pink);
+      b(-0.03, 0.46, -0.03, 0.03, 0.52, 0.03, C('#ff2f4f'), 9);
+    } else if (L.id === 49) {                   // jar of jelly beans
+      b(-0.13, 0, -0.13, 0.13, 0.36, 0.13, C('#d6eef5'));
+      b(-0.1, 0.36, -0.1, 0.1, 0.43, 0.1, red);
+      for (let f = 0; f < 4; f++) {
+        const F = TF(x, 0, z, a + f * Math.PI / 2);
+        for (let i = 0; i < 6; i++) b(0.13, 0.04 + Math.floor(i / 2) * 0.1, -0.09 + (i % 2) * 0.1, 0.136, 0.1 + Math.floor(i / 2) * 0.1, -0.02 + (i % 2) * 0.1, C(TOY_COLS[(i + f * 2) % 6]), 9, F);
+      }
+    } else if (L.id === 50) {                   // pink donut, standing on its edge
+      const dough = C('#d9a05b');
+      for (const [ya, za, yb, zb] of [[0.03, -0.2, 0.14, 0.2], [0.34, -0.2, 0.45, 0.2], [0.14, -0.2, 0.34, -0.09], [0.14, 0.09, 0.34, 0.2]]) {
+        b(-0.05, ya, za, 0.05, yb, zb, dough); b(0.05, ya + 0.01, za + 0.01, 0.065, yb - 0.01, zb - 0.01, pink);
+      }
+      [[0.06, -0.14, '#ffd84a'], [0.38, 0.1, '#5ec8ff'], [0.2, 0.13, '#8dffa0'], [0.26, -0.16, '#ffffff'], [0.4, -0.08, '#c77dff']].forEach(([ya, za, col]) => b(0.065, ya, za, 0.07, ya + 0.03, za + 0.05, C(col), 9));
+    } else if (L.id === 51) {                   // ice cream cone, three scoops
+      const waffle = C('#d9a05b');
+      b(-0.07, 0, -0.07, 0.07, 0.02, 0.07, white);
+      b(-0.03, 0.02, -0.03, 0.03, 0.12, 0.03, waffle); b(-0.06, 0.12, -0.06, 0.06, 0.22, 0.06, waffle); b(-0.09, 0.22, -0.09, 0.09, 0.32, 0.09, waffle);
+      b(-0.11, 0.32, -0.11, 0.11, 0.46, 0.11, pink); b(-0.09, 0.46, -0.09, 0.09, 0.58, 0.09, C('#fff3d6')); b(-0.07, 0.58, -0.07, 0.07, 0.68, 0.07, choc);
+      b(-0.025, 0.68, -0.025, 0.025, 0.73, 0.025, C('#ff2f4f'), 9);
+    } else if (L.id === 52) {                   // cotton candy
+      b(-0.012, 0, -0.012, 0.012, 0.3, 0.012, white);
+      b(-0.14, 0.26, -0.14, 0.14, 0.52, 0.14, C('#ff9ed0')); b(-0.13, 0.3, -0.13, 0.13, 0.58, 0.13, C('#ffb8dd'), 0, T2);
+      b(-0.09, 0.52, -0.09, 0.09, 0.66, 0.09, C('#ffc9e4')); b(-0.07, 0.2, -0.07, 0.07, 0.3, 0.07, C('#a8dcff'), 0, T2);
+    } else if (L.id === 53) {                   // giant cake with a candle
+      b(-0.2, 0, -0.2, 0.2, 0.16, 0.2, C('#fff3d6')); b(-0.205, 0.11, -0.205, 0.205, 0.16, 0.205, pink);
+      b(-0.14, 0.16, -0.14, 0.14, 0.3, 0.14, C('#ffd0e4')); b(-0.145, 0.26, -0.145, 0.145, 0.3, 0.145, white);
+      b(-0.08, 0.3, -0.08, 0.08, 0.42, 0.08, C('#fff3d6')); b(-0.085, 0.39, -0.085, 0.085, 0.42, 0.085, pink);
+      b(-0.012, 0.42, -0.012, 0.012, 0.52, 0.012, C('#5ec8ff')); b(-0.02, 0.52, -0.02, 0.02, 0.58, 0.02, C('#ffc23c'), 9);
+      for (const [cx, cz] of [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]]) b(cx - 0.025, 0.16, cz - 0.025, cx + 0.025, 0.21, cz + 0.025, C('#ff2f4f'), 9);
+    } else if (L.id === 54) {                   // the secret recipe book
+      b(-0.05, 0.02, -0.14, 0.05, 0.42, 0.14, C('#7a2c9c'));
+      b(-0.038, 0.035, -0.13, 0.038, 0.405, 0.147, white);
+      b(-0.056, 0.26, -0.08, 0.056, 0.34, 0.08, gold); b(-0.056, 0.12, -0.05, 0.056, 0.2, 0.05, pink);
+      b(-0.01, 0.0, 0.06, 0.01, 0.1, 0.09, red);
+    } else if (L.id === 55) {                   // box of chocolates with its lid up
+      b(-0.2, 0, -0.15, 0.2, 0.08, 0.15, red); b(-0.18, 0.08, -0.13, 0.18, 0.09, 0.13, C('#3b1f12'));
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) b(-0.165 + i * 0.087, 0.09, -0.1 + j * 0.115, -0.1 + i * 0.087, 0.14, -0.02 + j * 0.115, C(['#6b3a1e', '#f4e6d2', '#4f2912', '#ff9ed0'][(i + j * 2) % 4]));
+      b(-0.2, 0.08, -0.2, 0.2, 0.42, -0.16, red); b(-0.025, 0.08, -0.205, 0.025, 0.42, -0.155, gold); b(-0.2, 0.22, -0.205, 0.2, 0.27, -0.155, gold);
+      b(-0.07, 0.2, -0.155, 0.07, 0.29, -0.14, gold);
+    } else {                                    // the golden gumball, glowing
+      b(-0.08, 0, -0.08, 0.08, 0.04, 0.08, gold); b(-0.03, 0.04, -0.03, 0.03, 0.14, 0.03, gold);
+      b(-0.13, 0.14, -0.13, 0.13, 0.4, 0.13, C('#ffd84a'), 9); b(-0.12, 0.12, -0.12, 0.12, 0.42, 0.12, C('#ffe98a'), 9, T2);
+      b(0.13, 0.3, -0.06, 0.135, 0.36, 0.0, C('#ffffff'), 9);
+    }
   }
   // floating marker so loot is easy to spot
   const y = 1.75 + Math.sin(time * 3 + L.id) * 0.06;
@@ -3061,6 +3300,59 @@ function drawLootIcon(g, id, cx, cy, s) {
     rr(g, -5.5, -7, 11, 13, 4); g.fill();
     g.fillStyle = '#15131a'; g.fillRect(-4, -3, 3, 1.6); g.fillRect(1, -3, 3, 1.6);
     g.fillStyle = '#1f6fd0'; g.fillRect(-1.5, 6, 3, 5);
+  } else if (id === 44) {
+    g.fillStyle = '#fbf7f2'; g.fillRect(-1, 2, 2, 10);
+    [[8, '#e8334a'], [6, '#ffd84a'], [4, '#5fd06a'], [2, '#4aa8ff']].forEach(([rad, col]) => { g.fillStyle = col; circle(g, 0, -3, rad); g.fill(); });
+  } else if (id === 45) {
+    g.fillStyle = '#6b3a1e'; rr(g, -7, -11, 14, 14, 2); g.fill();
+    g.fillStyle = '#8a5230'; g.fillRect(-5, -9, 4, 4); g.fillRect(1, -9, 4, 4); g.fillRect(-5, -3, 4, 4); g.fillRect(1, -3, 4, 4);
+    g.fillStyle = '#f2c94c'; rr(g, -8, 2, 16, 9, 2); g.fill(); g.fillStyle = '#e8334a'; g.fillRect(-8, 5, 16, 3);
+  } else if (id === 46) {
+    g.fillStyle = '#ff4a5e'; circle(g, -5, -8, 2.6); g.fill(); circle(g, 5, -8, 2.6); g.fill(); circle(g, 0, -5, 5.5); g.fill();
+    rr(g, -6, -1, 12, 11, 4); g.fill(); g.fillRect(-10, 0, 5, 3.5); g.fillRect(5, 0, 5, 3.5);
+    g.fillStyle = '#22201c'; g.fillRect(-3, -6, 1.8, 1.8); g.fillRect(1.2, -6, 1.8, 1.8);
+  } else if (id === 47) {
+    g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = '#fbf7f2'; g.beginPath(); g.moveTo(-3, 10); g.lineTo(-3, -5); g.arc(1.5, -5, 4.5, Math.PI, 0); g.lineTo(6, -2); g.stroke();
+    g.fillStyle = '#e8334a'; g.fillRect(-5, 5, 4, 2.4); g.fillRect(-5, 0, 4, 2.4); g.fillRect(-5, -5, 4, 2.4); g.fillRect(0, -10.5, 3, 2.4); g.fillRect(4, -5, 4, 2.4);
+  } else if (id === 48) {
+    g.fillStyle = '#5ec8ff'; g.beginPath(); g.moveTo(-8, 1); g.lineTo(8, 1); g.lineTo(6, 10); g.lineTo(-6, 10); g.closePath(); g.fill();
+    g.fillStyle = '#ff7eb6'; rr(g, -9, -5, 18, 7, 3); g.fill(); rr(g, -5.5, -9, 11, 6, 3); g.fill();
+    g.fillStyle = '#ff2f4f'; circle(g, 0, -10.5, 2.2); g.fill();
+  } else if (id === 49) {
+    g.fillStyle = '#d6eef5'; rr(g, -8, -6, 16, 17, 3); g.fill();
+    g.fillStyle = '#e8334a'; g.fillRect(-6, -10, 12, 4);
+    ['#ff5a4a', '#ffd84a', '#4aa8ff', '#5fd06a', '#c77dff', '#ff9a3c'].forEach((col, i) => { g.fillStyle = col; rr(g, -6 + (i % 2) * 6.5, -4 + Math.floor(i / 2) * 5, 5.5, 3.6, 1.8); g.fill(); });
+  } else if (id === 50) {
+    g.fillStyle = '#d9a05b'; circle(g, 0, 0, 10.5); g.fill();
+    g.fillStyle = '#ff7eb6'; circle(g, 0, 0, 8.5); g.fill();
+    g.globalCompositeOperation = 'destination-out'; circle(g, 0, 0, 3.2); g.fill(); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#ffd84a'; g.fillRect(-6, -4, 2.4, 1.4); g.fillStyle = '#5ec8ff'; g.fillRect(4, -5, 2.4, 1.4); g.fillStyle = '#ffffff'; g.fillRect(-4, 5, 2.4, 1.4); g.fillRect(4, 4, 2.4, 1.4);
+  } else if (id === 51) {
+    g.fillStyle = '#d9a05b'; g.beginPath(); g.moveTo(-6, 0); g.lineTo(6, 0); g.lineTo(0, 12); g.closePath(); g.fill();
+    g.fillStyle = '#ff7eb6'; circle(g, 0, -2, 6.5); g.fill();
+    g.fillStyle = '#fff3d6'; circle(g, 0, -7.5, 4.6); g.fill();
+    g.fillStyle = '#ff2f4f'; circle(g, 0, -11.5, 1.8); g.fill();
+  } else if (id === 52) {
+    g.fillStyle = '#fbf7f2'; g.fillRect(-1, 2, 2, 10);
+    g.fillStyle = '#ff9ed0'; circle(g, -3.5, -2, 6); g.fill(); circle(g, 3.5, -2, 6); g.fill(); circle(g, 0, -6.5, 5.5); g.fill();
+    g.fillStyle = '#ffd9ec'; circle(g, -1.5, -5, 2.6); g.fill();
+  } else if (id === 53) {
+    g.fillStyle = '#fff3d6'; g.fillRect(-10, 3, 20, 7); g.fillRect(-6.5, -3, 13, 6);
+    g.fillStyle = '#ff7eb6'; g.fillRect(-10, 3, 20, 2.2); g.fillRect(-6.5, -3, 13, 2.2);
+    g.fillStyle = '#5ec8ff'; g.fillRect(-0.9, -8, 1.8, 5); g.fillStyle = '#ffc23c'; circle(g, 0, -9.8, 1.9); g.fill();
+  } else if (id === 54) {
+    g.fillStyle = '#fbf7f2'; g.fillRect(-6, -9, 15, 19);
+    g.fillStyle = '#7a2c9c'; rr(g, -9, -10, 16, 20, 2); g.fill();
+    g.fillStyle = '#f2c94c'; g.fillRect(-6, -6, 10, 5); g.fillStyle = '#ff7eb6'; g.fillRect(-4, 2, 6, 4);
+  } else if (id === 55) {
+    g.fillStyle = '#e8334a'; rr(g, -10, -8, 20, 17, 3); g.fill();
+    g.fillStyle = '#3b1f12'; g.fillRect(-8, -6, 16, 13);
+    ['#6b3a1e', '#f4e6d2', '#ff9ed0', '#8a5230', '#f4e6d2', '#6b3a1e'].forEach((col, i) => { g.fillStyle = col; circle(g, -5 + (i % 3) * 5, -2.5 + Math.floor(i / 3) * 6, 2); g.fill(); });
+  } else if (id === 56) {
+    g.fillStyle = '#f2c94c'; g.fillRect(-4, 7, 8, 3); g.fillRect(-1.2, 4, 2.4, 4);
+    g.fillStyle = '#ffd84a'; circle(g, 0, -2, 8.5); g.fill();
+    g.fillStyle = '#fff3b0'; circle(g, -2.5, -4.5, 3); g.fill();
+    g.fillStyle = '#ffffff'; g.fillRect(-9.5, -11, 2, 2); g.fillRect(8, -9, 2, 2); g.fillRect(7, 3, 2, 2);
   } else {
     g.fillStyle = '#59606e'; rr(g, -10, -10, 20, 20, 3); g.fill();
     g.fillStyle = '#737b8b'; rr(g, -7, -7, 14, 14, 2); g.fill();
@@ -3229,16 +3521,16 @@ function drawHUD() {
     ctx.fillStyle = sus > 0.7 ? '#ff4a40' : '#ffe27a'; ctx.fillRect(W / 2 - 110, 77, 220 * Math.min(1, sus), 6);
   }
   // robberies
-  const many = loots.length > 8, pitch = many ? 23 : 31, bs = many ? 20 : 26, lw = many ? 150 : 156;
+  const many = loots.length > 8, lots = loots.length > 10, pitch = lots ? 18 : many ? 23 : 31, bs = lots ? 16 : many ? 20 : 26, lw = lots ? 140 : many ? 150 : 156;
   const ix = W - 12 - loots.length * pitch;
   ctx.fillStyle = 'rgba(8,8,16,0.7)'; rr(ctx, ix - lw, 10, lw + loots.length * pitch, 34, 8); ctx.fill();
-  label(ctx, `ROBBERIES ${lootCount}/${loots.length}`, ix - lw + 12, 28, 14, '#ffe27a', 'left');
+  label(ctx, `ROBBERIES ${lootCount}/${loots.length}`, ix - lw + 12, 28, lots ? 13 : 14, '#ffe27a', 'left');
   for (let i = 0; i < loots.length; i++) {
     const x = ix + i * pitch, L = loots[i];
     ctx.fillStyle = L.stolen ? 'rgba(255,214,90,0.22)' : 'rgba(255,255,255,0.07)';
     rr(ctx, x, 14 + (26 - bs) / 2, bs, bs, 5); ctx.fill();
     ctx.globalAlpha = L.stolen ? 1 : 0.22;
-    drawLootIcon(ctx, L.id, x + bs / 2, 28, many ? 0.66 : 0.85);
+    drawLootIcon(ctx, L.id, x + bs / 2, 28, lots ? 0.53 : many ? 0.66 : 0.85);
     ctx.globalAlpha = 1;
   }
   drawMinimap();
