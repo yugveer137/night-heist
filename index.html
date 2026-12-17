@@ -50,7 +50,16 @@
 // ============================================================
 //  Setup
 // ============================================================
-const TILE = 32, COLS = 30, ROWS = 20, W = COLS * TILE, H = ROWS * TILE;
+const TILE = 32, BASE_C = 30, BASE_R = 20, W = BASE_C * TILE, H = BASE_R * TILE;
+// The floor plans are drawn 30 x 20. Bigger levels get bigger buildings: extra columns and rows
+// of floor are slipped into the plans, so the rooms grow and everything in them spreads apart.
+let COLS = BASE_C, ROWS = BASE_R;          // size of the building's floors on this level
+let GAPC = [], GAPR = [];                  // "a new column goes in after column g of the plan"
+let COLMAP = [...Array(BASE_C).keys()], ROWMAP = [...Array(BASE_R).keys()];     // grown -> plan
+const mc = c => c + GAPC.filter(g => g < c).length;                             // plan -> grown
+const mr = r => r + GAPR.filter(g => g < r).length;
+const mx = x => { const f = Math.floor(x); return mc(f) + (x - f); };
+const my = y => { const f = Math.floor(y); return mr(f) + (y - f); };
 const U = 1 / TILE;                         // game pixels -> 3D units (1 tile = 1 unit)
 const WALL_H = 2.6, EYE = 1.5;
 const glc = document.getElementById('gl'), hudc = document.getElementById('hud');
@@ -134,10 +143,10 @@ const TREES = [[3,3],[2,8],[4,13],[26,4],[27,9],[25,14],[9,15],[21,16],[3,17],[2
 
 function buildOutsideGrid(kind) {      // 0 house, 1 museum, 2 bank, 3 jewelry store, 4 toy store, 5 castle, 6 pyramid, 7 candy factory, 8 space station, 9 chocolate factory, 10 underwater base, 11 pirate ship, 12 robot factory
   const g = [];
-  for (let r = 0; r < ROWS; r++) {
+  for (let r = 0; r < BASE_R; r++) {
     const row = [];
-    for (let c = 0; c < COLS; c++)
-      row.push(r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1 ? 'F' : '.');
+    for (let c = 0; c < BASE_C; c++)
+      row.push(r === 0 || r === BASE_R - 1 || c === 0 || c === BASE_C - 1 ? 'F' : '.');
     g.push(row);
   }
   for (let r = HOUSE.r0; r <= HOUSE.r1; r++)
@@ -174,7 +183,7 @@ function buildOutsideGrid(kind) {      // 0 house, 1 museum, 2 bank, 3 jewelry s
   return g;
 }
 const toGrid = rows => rows.map(s => {
-  if (s.length !== COLS) throw new Error('Bad map row: ' + s);
+  if (s.length !== BASE_C) throw new Error('Bad map row: ' + s);
   return s.split('');
 });
 
@@ -880,8 +889,9 @@ function label(g, str, x, y, size, color, align = 'center', font = UI_FONT, weig
 }
 
 function tileAt(area, c, r) {
-  if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return '#';
-  return area.grid[r][c];
+  const g = area.grid;
+  if (c < 0 || r < 0 || r >= g.length || c >= g[0].length) return '#';
+  return g[r][c];
 }
 function solidAt(area, c, r) {
   const t = tileAt(area, c, r);
@@ -923,7 +933,7 @@ function distField(area, tc, tr) {
     const c = q[i], r = q[i + 1], v = d[r * COLS + c];
     for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const nc = c + dc, nr = r + dr;
-      if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+      if (nc < 0 || nr < 0 || nr >= area.grid.length || nc >= area.grid[0].length) continue;
       if (d[nr * COLS + nc] >= 0) continue;
       const t = area.grid[nr][nc];
       if (SOLID.has(t) || t === 'U' || t === 'V' || t === 'E' || t === 'D') continue;
@@ -1013,7 +1023,7 @@ function reset() {
   player = makePlayer();
   door = { open: 0, opening: false };
   areas.outside.cops = [];
-  for (const id of ['f1', 'f2']) areas[id].cops = LEVELS[level].cops[id].map(([c, r, patrol]) => makeCop(c, r, patrol));
+  for (const id of ['f1', 'f2']) areas[id].cops = LEVELS[level].cops[id].map(([c, r, patrol]) => makeCop(mc(c), mr(r), patrol.map(([pc, pr]) => [mc(pc), mr(pr)])));
   for (const k in areas) { areas[k].decals = []; areas[k].corpses = []; areas[k].busy = false; }
   loots = [];
   for (const id of ['f1', 'f2']) {
@@ -1031,12 +1041,73 @@ function reset() {
 function say(text, secs = 4) { hint = { text, t: secs }; }
 const allRobbed = () => lootCount >= loots.length;
 
+// Decide where the extra columns and rows go on level n: spread out evenly, and in the places
+// where they do the least harm (through open floor, not between a cupboard and its wall).
+function planStretch(n) {
+  const L = LEVELS[n], grids = [toGrid(L.ground), toGrid(L.upstairs)];
+  const cost = (cols, g) => {
+    let k = 0;
+    for (const G of grids) {
+      const len = cols ? BASE_R : BASE_C, at = (i, j) => cols ? G[i][j] : G[j][i];
+      for (let i = 0; i < len; i++) {
+        const a = at(i, g), b = at(i, g + 1);
+        if (i + 1 < len) {                // two walls that only touch at a corner would spring a leak
+          const a2 = at(i + 1, g), b2 = at(i + 1, g + 1);
+          if ((a !== '#' && b === '#' && a2 === '#' && b2 !== '#') || (a === '#' && b !== '#' && a2 !== '#' && b2 === '#')) k += 1000;
+        }
+        if (a === b && (a === '.' || a === '#')) continue;
+        const wall = a === '#' || b === '#', o = a === '#' ? b : a;      // o: what stands next to the wall
+        if (wall && o === '.') { if ((a === '.' ? at(i, g - 1) : at(i, g + 2)) === '#') k += 2; }     // widens a doorway
+        else if (wall) k += SOLID.has(o) ? 1 : 50;                       // a cupboard against a wall (the wall just gets thicker there)
+        else if (a !== '.' && b !== '.') k += SOLID.has(a) && SOLID.has(b) ? 4 : 50;                  // splits two things standing together
+      }
+    }
+    return k;
+  };
+  const pick = (cols, count, lo, hi, banned) => {
+    const out = [], base = [];
+    for (let g = lo; g <= hi; g++) base[g] = banned.includes(g) ? 1e9 : cost(cols, g);
+    for (let i = 0; i < count; i++) {            // the cheapest place each time, but not bunched up with the ones already chosen
+      let best = lo, bk = 1e12;
+      for (let g = lo; g <= hi; g++) {
+        let k = base[g];
+        for (const u of out) { const d = Math.abs(u - g); k += d === 0 ? 6 : d === 1 ? 3 : d === 2 ? 1.5 : d === 3 ? 0.5 : 0; }
+        if (k < bk) { bk = k; best = g; }
+      }
+      out.push(best);
+    }
+    return out.sort((a, b) => a - b);
+  };
+  GAPC = pick(true, n, 1, 24, [14]);                       // never between the two front door tiles, never by the stairs
+  GAPR = pick(false, Math.round(n * 2 / 3), 3, 17, []);
+  COLS = BASE_C + GAPC.length; ROWS = BASE_R + GAPR.length;
+  COLMAP = []; for (let c = 0; c < BASE_C; c++) { COLMAP.push(c); for (const g of GAPC) if (g === c) COLMAP.push(c); }
+  ROWMAP = []; for (let r = 0; r < BASE_R; r++) { ROWMAP.push(r); for (const g of GAPR) if (g === r) ROWMAP.push(r); }
+}
+// grow a 30 x 20 floor plan: a new strip is wall where it cuts through a wall (or between a wall
+// and the cupboard standing against it), and floor everywhere else
+function stretchGrid(g) {
+  const fill = (a, b, edge) => edge || (a === '#' && b === '#') || (a === '#' && b !== '.' && SOLID.has(b)) || (b === '#' && a !== '.' && SOLID.has(a)) ? '#' : '.';
+  const wide = g.map((row, r) => {
+    const out = [], edge = r === 0 || r === g.length - 1;
+    row.forEach((t, c) => { out.push(t); for (const gap of GAPC) if (gap === c) out.push(fill(t, row[c + 1], edge)); });
+    return out;
+  });
+  const res = [];
+  wide.forEach((row, r) => {
+    res.push(row);
+    for (const gap of GAPR) if (gap === r) res.push(row.map((t, c) => fill(t, wide[r + 1][c], c === 0 || c === row.length - 1)));
+  });
+  return res;
+}
+
 // swap in another level's floors and rebuild what is drawn from them
 function loadLevel(n) {
   level = n;
   const L = LEVELS[n];
+  planStretch(n);
   areas.outside.grid = buildOutsideGrid(n);
-  areas.f1.grid = toGrid(L.ground); areas.f2.grid = toGrid(L.upstairs);
+  areas.f1.grid = stretchGrid(toGrid(L.ground)); areas.f2.grid = stretchGrid(toGrid(L.upstairs));
   AREA_IDS.forEach((id, i) => { areas[id].name = L.names[i]; areas[id].mini = buildMini(areas[id]); });
   if (prog) buildMeshes();
 }
@@ -1175,7 +1246,7 @@ function updatePlayer(dt) {
   // doors and stairs
   const t = tileAt(area, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
   if (cur === 'outside' && t === 'D') {
-    goTo('f1', 15 * TILE, 18.4 * TILE, -Math.PI / 2, () => {
+    goTo('f1', mx(15) * TILE, my(18.4) * TILE, -Math.PI / 2, () => {
       if (lootCount === 0) say('Stay out of the police flashlights or they will shoot. Stand next to glowing things to rob them.', 7);
     });
   } else if (t === 'E' && fwd > 0 && player.fy > 0) {     // you leave by walking out, not by being knocked back
@@ -1188,9 +1259,9 @@ function updatePlayer(dt) {
       }
     });
   } else if (t === 'U') {
-    sfx.step(); goTo('f2', 27 * TILE, 3.6 * TILE, Math.PI / 2);
+    sfx.step(); goTo('f2', mx(27) * TILE, my(3.6) * TILE, Math.PI / 2);
   } else if (t === 'V') {
-    sfx.step(); goTo('f1', 27 * TILE, 3.6 * TILE, Math.PI / 2);
+    sfx.step(); goTo('f1', mx(27) * TILE, my(3.6) * TILE, Math.PI / 2);
   }
 }
 
@@ -1396,7 +1467,7 @@ function updateBullets(dt) {
     const steps = Math.ceil(BULLET_SPEED * dt / 8);
     for (let i = 0; i < steps && !b.dead; i++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
-      if (b.x < 0 || b.y < 0 || b.x >= W || b.y >= H || opaqueAt(area, Math.floor(b.x / TILE), Math.floor(b.y / TILE))) {
+      if (b.x < 0 || b.y < 0 || b.x >= COLS * TILE || b.y >= ROWS * TILE || opaqueAt(area, Math.floor(b.x / TILE), Math.floor(b.y / TILE))) {
         b.dead = true;
         burst(b.x - b.vx * 0.004, b.y - b.vy * 0.004, 1.3, 7, '#ffe9a8', 10, 70, 0.02, 0.045, 0.1, 0.35);
         break;
@@ -1493,8 +1564,8 @@ class Batch {
 }
 const TF = (x, y, z, ang) => ({ x, y, z, c: Math.cos(ang), s: Math.sin(ang) });
 
-const same = (G, c, r, t) => r >= 0 && r < ROWS && c >= 0 && c < COLS && G[r][c] === t;
-const notWall = (G, c, r) => r >= 0 && r < ROWS && c >= 0 && c < COLS && G[r][c] !== '#';
+const same = (G, c, r, t) => r >= 0 && r < G.length && c >= 0 && c < G[0].length && G[r][c] === t;
+const notWall = (G, c, r) => r >= 0 && r < G.length && c >= 0 && c < G[0].length && G[r][c] !== '#';
 
 const TOY_COLS = ['#ff5a4a', '#ffd84a', '#4aa8ff', '#5fd06a', '#c77dff', '#ff9a3c'];
 // ---- the robot factory's pieces
@@ -2066,7 +2137,7 @@ function spaceFurniture(B, G, c, r, t) {
     lb(0.34, 0.48, 0.67, 0.42, 0.54, 0.675, C('#8dffa0'), 9); lb(0.48, 0.48, 0.67, 0.56, 0.54, 0.675, C('#ffd84a'), 9);
     lb(0.14, 1.9, 0.66, 0.86, 1.96, 0.675, cyan, 9);
   } else if (t === '/') {                       // telescope, pointing up and into the room
-    const sgn = c < 15 ? 1 : -1, X = v => c + 0.5 + v * sgn;
+    const sgn = c < COLS / 2 ? 1 : -1, X = v => c + 0.5 + v * sgn;
     const bx = (a0, y0, z0, a1, y1, z1, col, m) => B.box(Math.min(X(a0), X(a1)), y0, r + z0, Math.max(X(a0), X(a1)), y1, r + z1, col, m);
     B.box(c + 0.3, 0, r + 0.3, c + 0.7, 0.08, r + 0.7, dark);
     B.box(c + 0.45, 0.08, r + 0.45, c + 0.55, 0.95, r + 0.55, mid);
@@ -2622,7 +2693,7 @@ function furniture(B, G, c, r, t) {
       B.box(x - rad - 0.004, h * 0.6, z - rad - 0.004, x + rad + 0.004, h * 0.6 + 0.05, z + rad + 0.004, C('#1f5fb0'));
     }
   } else if (t === 'n') {                       // giant seated statue of a king, looking into the room
-    const dir = c < 15 ? 1 : -1, stone = C('#cdb27a'), dim = C('#b89a62'), blue = C('#1f5fb0'), gold = C('#d9a938');
+    const dir = c < COLS / 2 ? 1 : -1, stone = C('#cdb27a'), dim = C('#b89a62'), blue = C('#1f5fb0'), gold = C('#d9a938');
     const bx = (d0, y0, z0, d1, y1, z1, col, m) => B.box(dir > 0 ? c + d0 : c + 1 - d1, y0, r + z0, dir > 0 ? c + d1 : c + 1 - d0, y1, r + z1, col, m);
     bx(0.04, 0, 0.14, 0.56, 0.9, 0.86, dim, 8);
     bx(0.5, 0, 0.14, 0.96, 0.12, 0.86, dim, 8);
@@ -2749,7 +2820,7 @@ function buildInterior(area) {
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = G[r][c];
     if (t === '#' || t === 'V') continue;
-    const tiled = pirate ? false : sea || robot ? true : choc ? (f1 || (c >= 13 && c <= 21 && r >= 1 && r <= 7)) : mus || bank || toy || castle || pyr || candy || space || (jew ? f1 : f1 ? (c >= 1 && c <= 8 && r >= 1 && r <= 7) : (c >= 10 && c <= 19 && r >= 1 && r <= 7));
+    const tiled = pirate ? false : sea || robot ? true : choc ? (f1 || (COLMAP[c] >= 13 && COLMAP[c] <= 21 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7)) : mus || bank || toy || castle || pyr || candy || space || (jew ? f1 : f1 ? (COLMAP[c] >= 1 && COLMAP[c] <= 8 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7) : (COLMAP[c] >= 10 && COLMAP[c] <= 19 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7));
     const col = t === 'E' ? C('#77736b') : tiled ? C(robot ? (f1 ? '#6c727c' : '#9197a3') : sea ? (f1 ? '#4f7c88' : '#c4e2e0') : choc ? (f1 ? '#dcc098' : '#e6d6bc') : space ? (f1 ? '#7c8798' : '#727e94') : candy ? (f1 ? '#fbeaf1' : '#e8f6ef') : pyr ? (f1 ? '#cdb783' : '#bca36f') : castle ? (f1 ? '#a8a297' : '#9d97a6') : toy ? (f1 ? '#efe6d2' : '#d6e6ee') : jew ? '#e6dcd6' : bank ? (f1 ? '#dcded8' : '#aeb6c1') : mus ? (f1 ? '#d6d2c8' : '#cdd2dc') : f1 ? '#d2ccbc' : '#b9d6dc') : C(pirate ? (f1 ? '#a37a48' : '#b38a56') : '#8f6338');
     B.quad([c, 0, r], [c + 1, 0, r], [c + 1, 0, r + 1], [c, 0, r + 1], col, t === 'E' ? 5 : tiled ? (space || ((sea || robot) && f1) ? 12 : pyr ? 5 : 2) : 1);
   }
@@ -2795,12 +2866,13 @@ function buildInterior(area) {
     : f1
     ? [[11.6, 13.4, 6.8, 3.9, '#7a2c35', '#c9a24c'], [1.5, 9.25, 27, 1.5, '#2f4d6b', '#b9c7d6'], [1.6, 14.3, 4.6, 1.5, '#3d6650', '#c9d6b9'], [12.2, 2.3, 4.6, 3.4, '#5a4a7a', '#c5b9e0']]
     : [[1.5, 9.25, 27, 1.5, '#6b2f3f', '#d6b9bf'], [4.6, 2.3, 3.6, 4, '#3d5a7a', '#b9cde0'], [11.4, 15.6, 5.2, 2.4, '#4a6a4a', '#c9d6b9'], [21.4, 3.6, 5.2, 2.0, '#7a5a2c', '#e0cfa0']];
-  for (const [c, r, w, h, col, edge] of rugs) {
+  for (const [c0, r0, w0, h0, col, edge] of rugs) {
+    const c = mx(c0), r = my(r0), w = mx(c0 + w0) - c, h = my(r0 + h0) - r;      // rugs grow with their rooms
     B.box(c, 0, r, c + w, 0.012, r + h, C(edge));
     B.box(c + 0.14, 0.012, r + 0.14, c + w - 0.14, 0.02, r + h - 0.14, C(col));
   }
   // the jewelry store has chandeliers
-  if (jew) for (const [x, z] of f1 ? [[15, 15.5], [14.5, 4.5], [4, 4], [26, 15]] : [[15.5, 15.5], [6, 4], [17.5, 4.5]]) {
+  if (jew) for (const [x, z] of (f1 ? [[15, 15.5], [14.5, 4.5], [4, 4], [26, 15]] : [[15.5, 15.5], [6, 4], [17.5, 4.5]]).map(([x, z]) => [mx(x), my(z)])) {
     const gold = C('#d6b25e'), glow = C('#fff3c4');
     B.box(x - 0.02, 2.26, z - 0.02, x + 0.02, WALL_H, z + 0.02, gold);
     B.box(x - 0.34, 2.2, z - 0.05, x + 0.34, 2.26, z + 0.05, gold); B.box(x - 0.05, 2.2, z - 0.34, x + 0.05, 2.26, z + 0.34, gold);
@@ -2843,7 +2915,7 @@ function buildInterior(area) {
     furniture(B, G, c, r, t);
   }
   // moonlit windows on the outer walls
-  const wins = robot ? (f1
+  const wins = (robot ? (f1
     ? [[3, 0], [4, 0], [14, 0], [16, 0], [0, 2], [0, 6], [0, 15], [29, 4], [29, 14], [29, 16], [4, 19], [5, 19], [11, 19], [18, 19], [24, 19], [25, 19]]
     : [[4, 0], [8, 0], [16, 0], [20, 0], [0, 3], [0, 6], [0, 13], [0, 17], [29, 4], [29, 6], [29, 14], [29, 17], [2, 19], [3, 19], [9, 19], [14, 19], [15, 19], [20, 19], [26, 19], [27, 19]])
     : pirate ? (f1                      // the pirate ship: a gun port above every cannon
@@ -2869,7 +2941,7 @@ function buildInterior(area) {
     : [[3, 0], [8, 0], [15, 0], [19, 0], [0, 4], [0, 15], [29, 5], [29, 15], [4, 19], [11, 19], [18, 19], [25, 19]])
     : f1
     ? [[4, 0], [13, 0], [16, 0], [23, 0], [0, 4], [0, 14], [29, 5], [29, 15], [4, 19], [5, 19], [24, 19], [25, 19]]
-    : [[4, 0], [14, 0], [15, 0], [23, 0], [0, 4], [0, 15], [29, 5], [29, 15], [4, 19], [13, 19], [14, 19], [24, 19]];
+    : [[4, 0], [14, 0], [15, 0], [23, 0], [0, 4], [0, 15], [29, 5], [29, 15], [4, 19], [13, 19], [14, 19], [24, 19]]).map(([c, r]) => [mc(c), mr(r)]);
   const glass = C(pirate ? '#1b3358' : sea ? '#1f8fb0' : space ? '#0b1430' : '#35507c');
   for (const [c, r] of wins) {
     if (r === 0) wallWindow(B, 'z', 1, 1, c + 0.1, c + 0.9, 1.05, 2.0, glass);
@@ -2904,7 +2976,7 @@ function buildInterior(area) {
       if (open(c, r + 1)) trim('z', r + 1, 1, c, deco);
       if (open(c, r - 1)) trim('z', r, -1, c, deco);
     }
-    for (let x = 2.5; x <= 27; x += 3) { B.box(x - 0.12, WALL_H - 0.08, 0, x + 0.12, WALL_H, ROWS, C('#2a2d33')); B.box(x - 0.06, WALL_H - 0.11, 0, x + 0.06, WALL_H - 0.08, ROWS, C('#eaf6ff'), 9); }
+    for (let x = 2.5; x <= COLS - 3; x += 3) { B.box(x - 0.12, WALL_H - 0.08, 0, x + 0.12, WALL_H, ROWS, C('#2a2d33')); B.box(x - 0.06, WALL_H - 0.11, 0, x + 0.06, WALL_H - 0.08, ROWS, C('#eaf6ff'), 9); }
   }
   // the pirate ship: a dark beam along the top of every wall, lanterns hanging on the walls, and beams across the ceiling
   if (pirate) {
@@ -2929,7 +3001,7 @@ function buildInterior(area) {
       if (open(c, r + 1)) trim('z', r + 1, 1, c);
       if (open(c, r - 1)) trim('z', r, -1, c);
     }
-    for (let x = 3; x <= 24; x += 3) B.box(x - 0.09, WALL_H - 0.16, 0, x + 0.09, WALL_H, ROWS, C('#3a2616'));
+    for (let x = 3; x <= COLS - 6; x += 3) B.box(x - 0.09, WALL_H - 0.16, 0, x + 0.09, WALL_H, ROWS, C('#3a2616'));
   }
   // the underwater base: fish, seaweed and bubbles outside every window, and brass pipes along the top of every wall
   if (sea) {
@@ -3128,12 +3200,12 @@ function buildOutside() {
   } else B.quad([-60, 0, -60], [90, 0, -60], [90, 0, 80], [-60, 0, 80], C(level === 10 ? '#8f9c7c' : level === 6 ? '#b39a62' : '#2c5c3a'), 4);
   B.quad([14, 0.012, 12], [16, 0.012, 12], [16, 0.012, 19.4], [14, 0.012, 19.4], C(level === 12 ? '#2a2d33' : level === 11 ? '#b89468' : level === 8 ? '#2a3140' : level === 10 ? '#3f5f6c' : '#8f8b82'), level === 11 ? 1 : level === 8 || level === 10 || level === 12 ? 12 : 5);
   // fence
-  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+  for (let r = 0; r < BASE_R; r++) for (let c = 0; c < BASE_C; c++) {
     if (G[r][c] !== 'F') continue;
-    const gate = r === ROWS - 1 && (c === 14 || c === 15);
+    const gate = r === BASE_R - 1 && (c === 14 || c === 15);
     if (level === 8) {                          // a guard rail with glowing posts
       const post = C('#8d95a3'), bar = C('#c9d2de'), lamp = C(gate ? '#8dffa0' : '#5ef0ff');
-      if (r === 0 || r === ROWS - 1) { B.box(c, 0.45, r + 0.47, c + 1, 0.51, r + 0.53, bar); B.box(c, 0.9, r + 0.47, c + 1, 0.96, r + 0.53, bar); }
+      if (r === 0 || r === BASE_R - 1) { B.box(c, 0.45, r + 0.47, c + 1, 0.51, r + 0.53, bar); B.box(c, 0.9, r + 0.47, c + 1, 0.96, r + 0.53, bar); }
       else { B.box(c + 0.47, 0.45, r, c + 0.53, 0.51, r + 1, bar); B.box(c + 0.47, 0.9, r, c + 0.53, 0.96, r + 1, bar); }
       B.box(c + 0.44, 0, r + 0.44, c + 0.56, 1.0, r + 0.56, post); B.box(c + 0.45, 1.0, r + 0.45, c + 0.55, 1.08, r + 0.55, lamp, 9);
       continue;
@@ -3146,7 +3218,7 @@ function buildOutside() {
         B.box(c + px - 0.1, 1.3, r + 0.4, c + px + 0.1, 1.5, r + 0.6, C('#ff7a1a'), 9);
         continue;
       }
-      const h = r === 0 || r === ROWS - 1;
+      const h = r === 0 || r === BASE_R - 1;
       for (const y of [0.3, 0.62, 0.94]) { if (h) B.box(c, y, r + 0.47, c + 1, y + 0.06, r + 0.53, bar); else B.box(c + 0.47, y, r, c + 0.53, y + 0.06, r + 1, bar); }
       for (let i = 0; i < 4; i++) { const a = i * 0.25 + 0.11; if (h) B.box(c + a, 0.3, r + 0.485, c + a + 0.03, 0.94, r + 0.515, bar); else B.box(c + 0.485, 0.3, r + a, c + 0.515, 0.94, r + a + 0.03, bar); }
       B.box(c + 0.43, 0, r + 0.43, c + 0.57, 1.12, r + 0.57, post); B.box(c + 0.42, 1.12, r + 0.42, c + 0.58, 1.2, r + 0.58, C((c + r) % 2 ? '#ffc93c' : '#16181d'));
@@ -3158,7 +3230,7 @@ function buildOutside() {
       if (gate) { B.box(c + px - 0.1, 1.12, r + 0.4, c + px + 0.1, 1.42, r + 0.6, C('#ffb347'), 9); B.box(c + px - 0.13, 1.42, r + 0.37, c + px + 0.13, 1.48, r + 0.63, C('#2a2d33')); continue; }
       for (const y of [0.5, 0.88]) for (let i = 0; i < 3; i++) {
         const yy = y - (i === 1 ? 0 : 0.07), a0 = i / 3, a1 = (i + 1) / 3;
-        if (r === 0 || r === ROWS - 1) B.box(c + a0, yy, r + 0.47, c + a1, yy + 0.05, r + 0.53, C('#c9b079'));
+        if (r === 0 || r === BASE_R - 1) B.box(c + a0, yy, r + 0.47, c + a1, yy + 0.05, r + 0.53, C('#c9b079'));
         else B.box(c + 0.47, yy, r + a0, c + 0.53, yy + 0.05, r + a1, C('#c9b079'));
       }
       continue;
@@ -3173,7 +3245,7 @@ function buildOutside() {
       continue;
     }
     const wood = C(gate ? '#b08c60' : '#8a6b49'), rail = C('#6f553a');
-    if (r === 0 || r === ROWS - 1) {
+    if (r === 0 || r === BASE_R - 1) {
       B.box(c, 0.32, r + 0.47, c + 1, 0.4, r + 0.53, rail); B.box(c, 0.74, r + 0.47, c + 1, 0.82, r + 0.53, rail);
       for (let i = 0; i < 4; i++) B.box(c + 0.05 + i * 0.25, 0, r + 0.44, c + 0.2 + i * 0.25, 1.0 + (i % 2) * 0.04, r + 0.56, wood);
     } else {
@@ -6079,17 +6151,19 @@ function heart(g, x, y, s, fill) {
 }
 
 // --- minimap
-const MM = 6, MMW = COLS * MM, MMH = ROWS * MM, MMX = W - 12 - MMW, MMY = 54;
+const MMW = 180, MMH = 120, MMX = W - 12 - MMW, MMY = 54;
 function buildMini(area) {
   const c = document.createElement('canvas');
   c.width = MMW * SCALE; c.height = MMH * SCALE;
   const g = c.getContext('2d'); g.scale(SCALE, SCALE);
+  const rows = area.grid.length, cols = area.grid[0].length, MM = Math.min(MMW / cols, MMH / rows);
+  area.mm = MM; area.mox = (MMW - cols * MM) / 2; area.moy = (MMH - rows * MM) / 2;       // a big building is drawn smaller so it still fits
   const out = area.id === 'outside';
   const dock = out && (level === 8 || level === 12);          // the space station's landing dock is metal, not grass
   const seabed = out && level === 10;       // the underwater base stands on the sea floor
   const pier = out && level === 11;         // the pirate ship is tied up at a wooden pier
   g.fillStyle = pier ? '#5a4530' : seabed ? '#1c4658' : dock ? '#2a3140' : out ? '#1e3c2a' : '#221f2c'; g.fillRect(0, 0, MMW, MMH);
-  for (let r = 0; r < ROWS; r++) for (let cc = 0; cc < COLS; cc++) {
+  for (let r = 0; r < rows; r++) for (let cc = 0; cc < cols; cc++) {
     const t = area.grid[r][cc];
     let col = null;
     if (t === '#') col = '#a39dba';
@@ -6102,7 +6176,7 @@ function buildMini(area) {
     else if (t === 'U' || t === 'V') col = '#e3bf63';
     else if (t === 'E') col = '#8dffa0';
     else if (SOLID.has(t) && !LOOT_TILES.includes(t)) col = '#4b4660';
-    if (col) { g.fillStyle = col; g.fillRect(cc * MM, r * MM, MM, MM); }
+    if (col) { g.fillStyle = col; g.fillRect(area.mox + cc * MM, area.moy + r * MM, MM + 0.3, MM + 0.3); }
   }
   return c;
 }
@@ -6115,7 +6189,8 @@ function drawMinimap() {
   ctx.translate(MMX, MMY);
   ctx.beginPath(); ctx.rect(0, 0, MMW, MMH); ctx.clip();
   ctx.globalAlpha = 0.92; ctx.drawImage(area.mini, 0, 0, MMW, MMH); ctx.globalAlpha = 1;
-  const k = MM / TILE;
+  ctx.translate(area.mox, area.moy);
+  const k = area.mm / TILE;
   for (const L of loots) if (L.area === cur && !L.stolen) {
     ctx.fillStyle = '#ffd84a'; circle(ctx, L.x * k, L.y * k, 3 + Math.sin(time * 5 + L.id)); ctx.fill();
   }
@@ -6146,7 +6221,7 @@ function objective() {
   if (hint) return hint.text;
   if (cur === 'outside') return door.open < 1 ? 'Walk up to the front door to open it' : 'Go inside the house';
   if (allRobbed()) return `All ${loots.length} robberies done — get out through the front door!`;
-  if (Math.hypot(player.x - 27 * TILE, player.y - 3 * TILE) < 3.2 * TILE)
+  if (cur !== 'outside' && Math.hypot(player.x - mx(27) * TILE, player.y - my(3) * TILE) < 3.2 * TILE)
     return cur === 'f1' ? 'Walk onto the stairs to go up' : 'Walk onto the stairs to go down';
   const n = loots.length - lootCount;
   return `Rob the ${LEVELS[level].place} — ${n} robber${n === 1 ? 'y' : 'ies'} to go`;
@@ -6510,13 +6585,13 @@ function hostData(conn, m) {
   o.last = performance.now();
   if (m.t === 'p') {
     const ar = AREA_IDS.includes(m.ar) ? m.ar : o.area;
-    o.tx = clamp(num(m.x, o.tx), 0, W); o.ty = clamp(num(m.y, o.ty), 0, H); o.tang = num(m.a, o.tang);
+    o.tx = clamp(num(m.x, o.tx), 0, COLS * TILE); o.ty = clamp(num(m.y, o.ty), 0, ROWS * TILE); o.tang = num(m.a, o.tang);
     if (ar !== o.area || o.fresh) { o.x = o.tx; o.y = o.ty; o.ang = o.tang; o.fresh = false; }
     o.area = ar; o.hp = clamp(num(m.hp, 0) | 0, 0, MAX_HP);
     o.moving = !!(num(m.f) & 1); o.away = !!(num(m.f) & 2);
   } else if (m.t === 'shot') {
     if (!AREA_IDS.includes(m.ar) || !net.playing) return;
-    const shot = { t: 'shot', id: o.id, x: clamp(num(m.x), 0, W), y: clamp(num(m.y), 0, H), a: num(m.a), ar: m.ar };
+    const shot = { t: 'shot', id: o.id, x: clamp(num(m.x), 0, COLS * TILE), y: clamp(num(m.y), 0, ROWS * TILE), a: num(m.a), ar: m.ar };
     spawnShot(shot);
     quiet = shot.ar !== cur; shotNoise(areas[shot.ar], shot.x, shot.y); quiet = false;
     netSend(shot, conn);
@@ -6602,7 +6677,7 @@ function guestData(c, m) {
   if (m.t === 's') applySnapshot(m);
   else if (m.t === 'shot') {
     if (AREA_IDS.includes(m.ar) && num(m.id, -1) !== myId)
-      spawnShot({ id: num(m.id, -1), x: clamp(num(m.x), 0, W), y: clamp(num(m.y), 0, H), a: num(m.a), ar: m.ar });
+      spawnShot({ id: num(m.id, -1), x: clamp(num(m.x), 0, COLS * TILE), y: clamp(num(m.y), 0, ROWS * TILE), a: num(m.a), ar: m.ar });
   } else if (m.t === 'cs') {
     const area = areas[m.ar], z = area && m.ar !== 'outside' ? area.cops[num(m.i, -1)] : null;
     if (!z) return;
@@ -6645,7 +6720,7 @@ function applySnapshot(m) {
       const a = list[i];
       if (!Array.isArray(a) || z.dead) return;
       const here = id === cur && !first && state !== 'title', hp = num(a[4]) | 0;
-      z.tx = clamp(num(a[0], z.x), 0, W); z.ty = clamp(num(a[1], z.y), 0, H); z.tang = num(a[2], z.ang);
+      z.tx = clamp(num(a[0], z.x), 0, COLS * TILE); z.ty = clamp(num(a[1], z.y), 0, ROWS * TILE); z.tang = num(a[2], z.ang);
       if (first || Math.hypot(z.tx - z.x, z.ty - z.y) > 90) { z.x = z.tx; z.y = z.ty; z.ang = z.tang; }
       const chase = !!a[3];
       if (chase && z.state !== 'chase' && here) sfx.alert();
@@ -6670,7 +6745,7 @@ function applySnapshot(m) {
     let o = others.find(o => o.id === id);
     if (!o) { o = makeOther(id); others.push(o); if (!first && state === 'play') say(`Player ${id + 1} joined the heist!`, 4); }
     const area = AREA_IDS[num(a[4]) | 0] || 'outside';
-    o.tx = clamp(num(a[1], o.tx), 0, W); o.ty = clamp(num(a[2], o.ty), 0, H); o.tang = num(a[3], o.tang);
+    o.tx = clamp(num(a[1], o.tx), 0, COLS * TILE); o.ty = clamp(num(a[2], o.ty), 0, ROWS * TILE); o.tang = num(a[3], o.tang);
     if (area !== o.area || o.fresh) { o.x = o.tx; o.y = o.ty; o.ang = o.tang; o.fresh = false; }
     o.area = area; o.hp = clamp(num(a[5]) | 0, 0, MAX_HP);
     o.moving = !!(num(a[6]) & 1); o.away = !!(num(a[6]) & 2);
