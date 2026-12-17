@@ -1194,9 +1194,24 @@ function updatePlayer(dt) {
   }
 }
 
+// how jumpy the officers are depends on how many robbers are in the building:
+// one robber alone gets calm officers, a full room of four gets angry ones.
+//   notice = how many times longer they need to be sure they saw you
+//   noise  = how far away they hear a shot
+//   first  = seconds before an alerted officer's first shot
+//   lost   = seconds without seeing anybody before they give up the chase
+const MOODS = [
+  { notice: 1.8,  noise: 170,        first: 1.4,            lost: 2.5 },   // 1 player
+  { notice: 1.0,  noise: SHOT_NOISE, first: COP_FIRST_SHOT, lost: 4 },     // 2 players
+  { notice: 0.8,  noise: 430,        first: 0.85,           lost: 5 },     // 3 players
+  { notice: 0.65, noise: 500,        first: 0.7,            lost: 6 },     // 4 players
+];
+function mood() { return MOODS[clamp(others.length, 0, MOODS.length - 1)]; }
+
 function shotNoise(area, x, y) {
+  const far = mood().noise;
   for (const z of area.cops)
-    if (!z.dead && Math.hypot(z.x - x, z.y - y) < SHOT_NOISE) alertCop(z);
+    if (!z.dead && Math.hypot(z.x - x, z.y - y) < far) alertCop(z);
 }
 
 function lootStolen(L, silent) {
@@ -1223,7 +1238,7 @@ function alertCop(z) {
   if (z.dead) return;
   z.lost = 0;
   if (z.state === 'chase') return;
-  z.state = 'chase'; z.alertT = 1; z.confusedT = 0; z.fieldT = 0; z.sus = 1; z.aim = COP_FIRST_SHOT;
+  z.state = 'chase'; z.alertT = 1; z.confusedT = 0; z.fieldT = 0; z.sus = 1; z.aim = mood().first;
   sfx.alert();
 }
 
@@ -1278,7 +1293,7 @@ function updateCop(area, z, dt) {
   if (z.state === 'patrol') {
     if (sees) {
       // he stops and peers at you; it takes a moment (less if you are close) before he is sure
-      z.sus += dt / (NOTICE_TIME * (0.45 + 0.55 * Math.min(1, dist / VIEW_RANGE)));
+      z.sus += dt / (NOTICE_TIME * mood().notice * (0.45 + 0.55 * Math.min(1, dist / VIEW_RANGE)));
       z.ang += angDiff(toPlayer, z.ang) * Math.min(1, dt * 3);
       z.lookBase = z.ang;
       if (z.sus >= 1) alertCop(z);
@@ -1288,7 +1303,7 @@ function updateCop(area, z, dt) {
   } else if (sees) z.lost = 0;
   else {
     z.lost += dt;
-    if (z.lost > 4) { z.state = 'patrol'; z.sus = 0; z.wait = 2; z.lookBase = z.ang; z.confusedT = 2; }
+    if (z.lost > mood().lost) { z.state = 'patrol'; z.sus = 0; z.wait = 2; z.lookBase = z.ang; z.confusedT = 2; }
   }
 
   // officers don't grab you: they just stand in your way
