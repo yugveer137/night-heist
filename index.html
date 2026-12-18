@@ -793,10 +793,10 @@ const APT_GROUND = [
   '#.....#6....#.....#P....#....#',
   '#3tt.P#..TT7#.tt.!#3.TT.#....#',
   '#....4#8...P#P...@#....4#....#',
-  '###.#####.#####.#####.####.###',
+  '###D#####D#####D#####D####.###',
   '#...........................P#',
   '#P...........................#',
-  '###.#####.####..####.#####.###',
+  '###D#####D####..####D#####D###',
   '#5...P#P...9#P..P#1...K#b...5#',
   '#.CC..#..TT.#....#....K#b....#',
   '#....6#0....#....#.BB.2#..d.6#',
@@ -816,10 +816,10 @@ const APT_UPSTAIRS = [
   '#.....#P....#.....#0....#....#',
   '#.tt.!#3.TT.#7tt.P#..TT!#....#',
   '#P...@#....4#....8#@...P#....#',
-  '###.#####.#####.#####.####.###',
+  '###D#####D#####D#####D####.###',
   '#...........................P#',
   '#P...........................#',
-  '####.##########.########.#####',
+  '####D##########D########D#####',
   '#P.....1.#5...P....K#.9....KK#',
   '#..CCC...#.........K#........#',
   '#2.......#..TTT....6#b...BB.0#',
@@ -893,8 +893,8 @@ const LEVELS = [
   { title: 'THE APARTMENTS', done: 'FOURTEENTH LEVEL COMPLETE', place: 'apartment building', ground: APT_GROUND, upstairs: APT_UPSTAIRS, lootBase: 150,
     names: ['THE STREET', 'GROUND FLOOR FLATS', 'UPSTAIRS FLATS'],
     flats: { f1: [[1,1,5,7],[7,1,11,7],[13,1,17,7],[19,1,23,7],[1,12,5,18],[7,12,11,18],[18,12,22,18],[24,12,28,18]], f2: [[1,1,5,7],[7,1,11,7],[13,1,17,7],[19,1,23,7],[1,12,8,18],[10,12,19,18],[21,12,28,18]] },        // each flat's corners on the 30 x 20 plan: [left, top, right, bottom]
-    cops: { f1: [[3,3,[[2,2],[3,3],[4,6],[3,7],[3,9]]], [9,4,[[8,2],[9,4],[10,5],[9,7]]], [15,3,[[14,2],[15,3],[16,6],[15,7]]], [21,4,[[20,2],[21,4],[22,5],[21,7],[21,9]]], [3,14,[[2,12],[3,14],[4,16],[3,12]]], [9,15,[[8,13],[9,15],[10,17],[9,12]]], [21,15,[[19,13],[21,15],[21,16],[20,12],[20,10]]], [26,15,[[25,13],[26,15],[28,16],[26,12]]], [5,9,[[2,9],[27,10],[14,10]]], [22,10,[[27,10],[3,10],[15,13],[14,16]]], [26,5,[[26,5],[27,10],[20,9],[26,6]]], [9,10,[[9,10],[2,9],[13,9]]]],
-            f2: [[3,3,[[2,2],[3,3],[4,6],[3,7]]], [9,4,[[8,2],[9,4],[10,5],[9,7],[9,9]]], [15,3,[[14,2],[15,3],[16,6],[15,7]]], [21,4,[[20,2],[21,4],[22,5],[21,7]]], [5,14,[[2,13],[5,14],[7,17],[4,12],[4,10]]], [15,15,[[11,13],[15,15],[18,16],[15,12]]], [24,15,[[22,13],[24,15],[27,17],[24,12]]], [5,9,[[2,9],[27,10],[14,10]]], [20,10,[[27,10],[3,9],[15,9]]], [26,5,[[26,5],[25,4],[27,10],[20,10],[27,6]]], [12,9,[[12,9],[1,9],[22,10]]]] } },
+    cops: { f1: [[3,3,[[2,2],[3,3],[4,6],[3,7]]], [9,4,[[8,2],[9,4],[10,5],[9,7]]], [15,3,[[14,2],[15,3],[16,6],[15,7]]], [21,4,[[20,2],[21,4],[22,5],[21,7]]], [3,14,[[2,12],[3,14],[4,16],[3,12]]], [9,15,[[8,13],[9,15],[10,17],[9,12]]], [21,15,[[19,13],[21,15],[21,16],[20,12]]], [26,15,[[25,13],[26,15],[28,16],[26,12]]], [5,9,[[2,9],[27,10],[14,10]]], [22,10,[[27,10],[3,10],[15,13],[14,16]]], [26,5,[[26,5],[27,10],[20,9],[26,6]]], [9,10,[[9,10],[2,9],[13,9]]]],
+            f2: [[3,3,[[2,2],[3,3],[4,6],[3,7]]], [9,4,[[8,2],[9,4],[10,5],[9,7]]], [15,3,[[14,2],[15,3],[16,6],[15,7]]], [21,4,[[20,2],[21,4],[22,5],[21,7]]], [5,14,[[2,13],[5,14],[7,17],[4,12]]], [15,15,[[11,13],[15,15],[18,16],[15,12]]], [24,15,[[22,13],[24,15],[27,17],[24,12]]], [5,9,[[2,9],[27,10],[14,10]]], [20,10,[[27,10],[3,9],[15,9]]], [26,5,[[26,5],[25,4],[27,10],[20,10],[27,6]]], [12,9,[[12,9],[1,9],[22,10]]]] } },
 ];
 let level = 0;
 const NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty', 'Twenty-one', 'Twenty-two', 'Twenty-three'];
@@ -947,15 +947,36 @@ function tileAt(area, c, r) {
   if (c < 0 || r < 0 || r >= g.length || c >= g[0].length) return '#';
   return g[r][c];
 }
+// 'D' is the front door out in the yard, and an apartment's own door inside the building
+function flatDoor(area, c, r) { return area.doorAt ? area.doorAt.get(r * COLS + c) : null; }
+function doorShut(area, c, r) {
+  if (area.id === 'outside') return door.open < 1;
+  const d = flatDoor(area, c, r);
+  return !!d && d.open < 1;
+}
 function solidAt(area, c, r) {
   const t = tileAt(area, c, r);
-  if (t === 'D') return door.open < 1;
+  if (t === 'D') return doorShut(area, c, r);
   return SOLID.has(t);
 }
 function opaqueAt(area, c, r) {
   const t = tileAt(area, c, r);
-  if (t === 'D') return door.open < 1;
+  if (t === 'D') return doorShut(area, c, r);
   return OPAQUE.has(t);
+}
+function openFlatDoor(area, d) {
+  if (d.open > 0 || d.opening) return false;
+  d.opening = true;
+  if (area.id === cur && state === 'play') sfx.door();
+  return true;
+}
+// is this spot inside a flat whose door has never been opened? (nobody in there sees or hears a thing)
+function behindShutDoor(area, x, y) {
+  if (!area.room) return false;
+  const n = area.room[Math.floor(y / TILE) * COLS + Math.floor(x / TILE)];
+  if (!n) return false;
+  const d = area.doors[n - 1];
+  return d.open === 0 && !d.opening;
 }
 function boxHits(area, x, y, half) {
   const c0 = Math.floor((x - half) / TILE), c1 = Math.floor((x + half - 0.001) / TILE);
@@ -990,7 +1011,7 @@ function distField(area, tc, tr) {
       if (nc < 0 || nr < 0 || nr >= area.grid.length || nc >= area.grid[0].length) continue;
       if (d[nr * COLS + nc] >= 0) continue;
       const t = area.grid[nr][nc];
-      if (SOLID.has(t) || t === 'U' || t === 'V' || t === 'E' || t === 'D') continue;
+      if (SOLID.has(t) || t === 'U' || t === 'V' || t === 'E' || (t === 'D' && area.id === 'outside')) continue;
       d[nr * COLS + nc] = v + 1;
       q.push(nc, nr);
     }
@@ -1092,6 +1113,32 @@ function reset() {
     const pc = COLMAP[L.c], pr = ROWMAP[L.r];
     L.flat = (L.area === 'f2' ? F.f1.length : 0) + F[L.area].findIndex(([c0, r0, c1, r1]) => pc >= c0 && pc <= c1 && pr >= r0 && pr <= r1);
   }
+  for (const id of ['f1', 'f2']) {              // apartment doors, and which tiles lie behind each one
+    const A = areas[id], G = A.grid;
+    A.doors = []; A.doorAt = new Map(); A.room = null;
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++)
+      if (G[r][c] === 'D') { const d = { c, r, open: 0, opening: false, side: -1, flat: -1 }; A.doors.push(d); A.doorAt.set(r * COLS + c, d); }
+    if (!A.doors.length) continue;
+    A.room = new Uint8Array(COLS * ROWS);
+    const flood = (c0, r0) => {
+      if (G[r0][c0] === '#' || G[r0][c0] === 'D') return [];
+      const seen = new Set([r0 * COLS + c0]), q = [c0, r0];
+      for (let i = 0; i < q.length; i += 2)
+        for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+          const nc = q[i] + dc, nr = q[i + 1] + dr, k = nr * COLS + nc;
+          if (nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || seen.has(k) || G[nr][nc] === '#' || G[nr][nc] === 'D') continue;
+          seen.add(k); q.push(nc, nr);
+        }
+      return [...seen];
+    };
+    A.doors.forEach((d, n) => {
+      const up = flood(d.c, d.r - 1), down = flood(d.c, d.r + 1);      // the smaller side is the flat, the bigger one the hallway
+      d.side = up.length <= down.length ? -1 : 1;
+      for (const k of (d.side < 0 ? up : down)) A.room[k] = n + 1;
+      const L = loots.find(o => o.area === id && A.room[o.r * COLS + o.c] === n + 1);
+      if (L && L.flat >= 0) d.flat = L.flat;
+    });
+  }
   lootCount = 0;
   bullets = []; particles = []; floaters = [];
   trans = null; hint = null; shake = 0;
@@ -1117,7 +1164,7 @@ function planStretch(n) {
         if (a === b && (a === '.' || a === '#')) continue;
         const wall = a === '#' || b === '#', o = a === '#' ? b : a;      // o: what stands next to the wall
         if (wall && o === '.') { if ((a === '.' ? at(i, g - 1) : at(i, g + 2)) === '#') k += 2; }     // widens a doorway
-        else if (wall) k += SOLID.has(o) ? 1 : 50;                       // a cupboard against a wall (the wall just gets thicker there)
+        else if (wall) k += o === 'D' || SOLID.has(o) ? 1 : 50;                       // a cupboard against a wall (the wall just gets thicker there)
         else if (a !== '.' && b !== '.') k += SOLID.has(a) && SOLID.has(b) ? 4 : 50;                  // splits two things standing together
       }
     }
@@ -1146,7 +1193,8 @@ function planStretch(n) {
 // grow a 30 x 20 floor plan: a new strip is wall where it cuts through a wall (or between a wall
 // and the cupboard standing against it), and floor everywhere else
 function stretchGrid(g) {
-  const fill = (a, b, edge) => edge || (a === '#' && b === '#') || (a === '#' && b !== '.' && SOLID.has(b)) || (b === '#' && a !== '.' && SOLID.has(a)) ? '#' : '.';
+  const hard = t => t === 'D' || (t !== '.' && SOLID.has(t));        // a door stays one tile wide, too
+  const fill = (a, b, edge) => edge || (a === '#' && b === '#') || (a === '#' && hard(b)) || (b === '#' && hard(a)) ? '#' : '.';
   const wide = g.map((row, r) => {
     const out = [], edge = r === 0 || r === g.length - 1;
     row.forEach((t, c) => { out.push(t); for (const gap of GAPC) if (gap === c) out.push(fill(t, row[c + 1], edge)); });
@@ -1214,6 +1262,10 @@ function update(dt) {
   if (door.opening) {
     door.open = Math.min(1, door.open + dt / 0.5);
     if (door.open >= 1) door.opening = false;
+  }
+  for (const id of ['f1', 'f2']) for (const d of areas[id].doors || []) if (d.opening) {
+    d.open = Math.min(1, d.open + dt / 0.5);
+    if (d.open >= 1) d.opening = false;
   }
 
   // you
@@ -1287,6 +1339,11 @@ function updatePlayer(dt) {
     const c = Math.floor((player.x + player.fx * (PH + 7)) / TILE), r = Math.floor((player.y + player.fy * (PH + 7)) / TILE);
     if (tileAt(area, c, r) === 'D') { door.opening = true; sfx.door(); if (net) netSend({ t: 'door' }); }
   }
+  // the same goes for an apartment's door
+  if (cur !== 'outside' && area.doors && area.doors.length && fwd > 0) {
+    const d = flatDoor(area, Math.floor((player.x + player.fx * (PH + 7)) / TILE), Math.floor((player.y + player.fy * (PH + 7)) / TILE));
+    if (d && openFlatDoor(area, d) && net) netSend({ t: 'door', ar: cur, i: area.doors.indexOf(d) });
+  }
 
   moveBody(area, player, dx, dy, PH);
 
@@ -1306,7 +1363,8 @@ function updatePlayer(dt) {
   const t = tileAt(area, Math.floor(player.x / TILE), Math.floor(player.y / TILE));
   if (cur === 'outside' && t === 'D') {
     goTo('f1', mx(15) * TILE, my(18.4) * TILE, -Math.PI / 2, () => {
-      if (lootCount === 0) say('Stay out of the police flashlights or they will shoot. Stand next to glowing things to rob them.', 7);
+      if (lootCount === 0) say(areas.f1.doors.length ? 'Every apartment door is shut. Walk into a door to open it — nobody inside sees or hears you until you do.'
+                                                     : 'Stay out of the police flashlights or they will shoot. Stand next to glowing things to rob them.', 7);
     });
   } else if (t === 'E' && fwd > 0 && player.fy > 0) {     // you leave by walking out, not by being knocked back
     const done = allRobbed();
@@ -1341,7 +1399,7 @@ function mood() { return MOODS[clamp(others.length, 0, MOODS.length - 1)]; }
 function shotNoise(area, x, y) {
   const far = mood().noise;
   for (const z of area.cops)
-    if (!z.dead && Math.hypot(z.x - x, z.y - y) < far) alertCop(z);
+    if (!z.dead && Math.hypot(z.x - x, z.y - y) < far && !behindShutDoor(area, z.x, z.y)) alertCop(z);
 }
 
 function lootStolen(L, silent) {
@@ -1491,6 +1549,7 @@ function updateCop(area, z, dt) {
       const v = z.field[nr * COLS + nc];
       if (v >= 0 && v < bd) { bd = v; bc = nc; br = nr; }
     }
+    if (z.state === 'chase') { const d = flatDoor(area, bc, br); if (d) openFlatDoor(area, d); }      // an officer on your heels shoves a door open
     gx = (bc + 0.5) * TILE; gy = (br + 0.5) * TILE;
   }
 
@@ -5447,6 +5506,31 @@ function addLoot(L) {
   dyn.box(-0.07, y, -0.07, 0.07, y + 0.14, 0.07, C('#ffd84a'), 9, TF(x, 0, z, time * 2));
 }
 
+// apartment doors: a wooden door with the flat's number on it, swinging back into its own doorway
+const DOOR_DIGITS = ['XXX|X.X|X.X|X.X|XXX', '.X.|XX.|.X.|.X.|XXX', 'XXX|..X|XXX|X..|XXX', 'XXX|..X|XXX|..X|XXX', 'X.X|X.X|XXX|..X|..X',
+                     'XXX|X..|XXX|..X|XXX', 'XXX|X..|XXX|X.X|XXX', 'XXX|..X|..X|..X|..X', 'XXX|X.X|XXX|X.X|XXX', 'XXX|X.X|XXX|..X|XXX'].map(d => d.split('|'));
+const DOOR_PAINT = ['#3d6650', '#2f4d6b', '#7a2c35', '#5a4a7a', '#7a5a2c'];
+function addFlatDoors(area) {
+  const gold = C('#e3bf63'), ink = C('#2a2118');
+  for (const d of area.doors) {
+    const a = d.open * Math.PI / 2, n = d.flat + 1;
+    const T = d.side < 0 ? TF(d.c + 0.02, 0, d.r + 0.94, -a) : TF(d.c + 0.98, 0, d.r + 0.06, Math.PI - a);
+    const paint = DOOR_PAINT[(n + 4) % 5], wood = C(paint).map(v => v * 0.72), panel = C(paint);
+    dyn.box(0, 0, -0.035, 0.96, 2.1, 0.035, wood, 0, T);
+    dyn.box(0.12, 0.16, -0.045, 0.84, 0.92, 0.045, panel, 0, T);
+    dyn.box(0.12, 1.1, -0.045, 0.84, 1.96, 0.045, panel, 0, T);
+    dyn.box(0.8, 0.96, -0.09, 0.88, 1.04, 0.09, gold, 0, T);
+    if (n < 1) continue;
+    const str = String(n), w = str.length * 0.16 - 0.04, x0 = 0.48 - w / 2;      // the number plate faces the hallway
+    dyn.box(x0 - 0.06, 1.42, 0.045, x0 + w + 0.06, 1.74, 0.056, gold, 0, T);
+    [...str].forEach((ch, k) => DOOR_DIGITS[+ch].forEach((row, j) => [...row].forEach((bit, i) => {
+      if (bit !== 'X') return;
+      const x = x0 + k * 0.16 + i * 0.04, y = 1.68 - (j + 1) * 0.04;
+      dyn.box(x, y, 0.056, x + 0.04, y + 0.04, 0.062, ink, 0, T);
+    })));
+  }
+}
+
 function addFrontDoor() {
   const p = door.open, wood = C('#5b3920'), panel = C('#74492a'), gold = C('#e3bf63');
   for (const [hx, a] of [[14, -p * 1.75], [16, Math.PI + p * 1.75]]) {
@@ -5559,7 +5643,7 @@ function render3D() {
 
   // moving things
   dyn.reset(); fx.reset(); gun.reset();
-  if (out) addFrontDoor(); else addStairArrow(cur === 'f1');
+  if (out) addFrontDoor(); else { addStairArrow(cur === 'f1'); if (area.doors) addFlatDoors(area); }
   for (const L of loots) if (L.area === cur) addLoot(L);
   for (const d of area.decals) dyn.box(d.x * U - d.r * U, 0.021, d.y * U - d.r * U, d.x * U + d.r * U, 0.03, d.y * U + d.r * U, d.col);
   for (const c of area.corpses) {
@@ -6374,6 +6458,9 @@ function drawMinimap() {
   ctx.globalAlpha = 0.92; ctx.drawImage(area.mini, 0, 0, MMW, MMH); ctx.globalAlpha = 1;
   ctx.translate(area.mox, area.moy);
   const k = area.mm / TILE;
+  if (cur !== 'outside') for (const d of area.doors || []) if (d.open >= 1) {       // an opened door leaves a gap in the wall
+    ctx.fillStyle = '#221f2c'; ctx.fillRect(d.c * area.mm, d.r * area.mm, area.mm + 0.3, area.mm + 0.3);
+  }
   for (const L of loots) if (L.area === cur && !L.stolen) {
     ctx.fillStyle = '#ffd84a'; circle(ctx, L.x * k, L.y * k, 3 + Math.sin(time * 5 + L.id)); ctx.fill();
   }
@@ -6801,6 +6888,9 @@ function hostData(conn, m) {
     spawnShot(shot);
     quiet = shot.ar !== cur; shotNoise(areas[shot.ar], shot.x, shot.y); quiet = false;
     netSend(shot, conn);
+  } else if (m.t === 'door' && (m.ar === 'f1' || m.ar === 'f2')) {      // somebody opened an apartment door
+    const d = areas[m.ar].doors[num(m.i) | 0];
+    if (d) openFlatDoor(areas[m.ar], d);
   } else if (m.t === 'door') {
     if (door.open === 0 && !door.opening) { door.opening = true; if (cur === 'outside' && state === 'play') sfx.door(); }
   } else if (m.t === 'win') {
@@ -6822,6 +6912,7 @@ function packPlayer(id, x, y, ang, area, hp, moving, away) {
 }
 function sendSnapshot() {
   const m = { t: 's', lv: level, pl: net.playing ? 1 : 0, won: net.won ? 1 : 0, d: +door.open.toFixed(2),
+              fd: ['f1', 'f2'].map(id => areas[id].doors.reduce((bits, d, i) => bits | (d.open > 0 || d.opening ? 1 << i : 0), 0)),
               L: loots.map(L => L.stolen ? 2 : +L.progress.toFixed(2)), c: {}, P: [] };
   for (const id of ['f1', 'f2'])
     m.c[id] = areas[id].cops.map(z => [Math.round(z.x), Math.round(z.y), +z.ang.toFixed(2), z.state === 'chase' ? 1 : 0, z.dead ? 0 : z.hp,
@@ -6913,6 +7004,13 @@ function applySnapshot(m) {
     door.open = d;
   }
   door.opening = door.open > 0 && door.open < 1;
+  if (Array.isArray(m.fd)) ['f1', 'f2'].forEach((id, n) => {         // apartment doors the others have opened
+    const bits = num(m.fd[n]) | 0;
+    areas[id].doors.forEach((d, i) => {
+      if (!(bits >> i & 1)) return;
+      if (first) { d.open = 1; d.opening = false; } else openFlatDoor(areas[id], d);
+    });
+  });
   // loot
   loots.forEach((L, i) => {
     const v = num(m.L[i]);
