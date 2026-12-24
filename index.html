@@ -170,10 +170,11 @@ function buildOutsideGrid(kind) {      // 0 house, 1 museum, 2 bank, 3 jewelry s
     for (const c of [12, 13, 16, 17]) g[12][c] = 'H';
   }
   if (kind === 7) { g[14][11] = 'O'; g[14][18] = 'O'; }                             // giant lollipops
-  if (kind === 8 || kind === 9 || kind === 10 || kind === 12 || kind === 13 || kind === 14 || kind === 15) {                                    // landing beacons and the parked shuttle; bunny statues and the delivery truck; jellyfish lamps and the submarine; robot guards and the delivery truck
+  if (kind === 8 || kind === 9 || kind === 10 || kind === 12 || kind === 13 || kind === 14 || kind === 15 || kind === 16) {                                    // landing beacons and the parked shuttle; bunny statues and the delivery truck; jellyfish lamps and the submarine; robot guards and the delivery truck
     g[14][11] = 'O'; g[14][18] = 'O';
     for (let r = 15; r <= 16; r++) for (let c = 4; c <= 7; c++) g[r][c] = 'H';
   }
+  if (kind === 16) { g[12][12] = 'H'; g[12][17] = 'H'; }                             // the zoo's two fat gate posts
   if (kind === 11) {                                                                // the pirate ship: water all round the hull, big anchors beside the path, and a pile of cargo
     g[14][11] = 'O'; g[14][18] = 'O';
     for (let r = 15; r <= 16; r++) for (let c = 4; c <= 7; c++) g[r][c] = 'H';
@@ -229,7 +230,8 @@ const LOOT_NAMES = { 1: 'CASH JAR', 2: 'LAPTOP', 3: 'JEWELRY', 4: 'SAFE', 5: 'PA
   140: 'ROBOT BRAIN', 141: 'JET PACK', 142: 'GOLDEN BOLT', 143: 'GIANT MAGNET', 144: 'REMOTE CONTROL', 145: 'HOLOGRAM CUBE', 146: 'DIAMOND DRILL', 147: 'SECRET BLUEPRINT', 148: 'ROBOT HEART', 149: 'SILVER ROBOT', 150: 'GOLDEN ROBOT',
   151: 'GAMING LAPTOP', 152: 'ELECTRIC GUITAR', 153: 'JEWELRY BOX', 154: 'PIGGY BANK', 155: 'GOLD WATCH', 156: 'HEADPHONES', 157: 'CAMERA', 158: 'PHONE', 159: 'TROPHY', 160: 'TABLET', 161: 'WALLET', 162: 'DIAMOND RING',
   163: 'SUITCASE OF CASH', 164: 'PASSPORT', 165: 'GOLD PILOT WINGS', 166: "PILOT'S HAT", 167: 'MODEL AIRPLANE', 168: 'PERFUME', 169: 'BINOCULARS', 170: 'DIAMOND NECKLACE', 171: 'GOLD BAR', 172: 'TOWER RADIO', 173: 'FIRST CLASS TICKET', 174: 'GIANT CHOCOLATE BAR',
-  175: 'GOLD SNEAKERS', 176: 'GAME CONSOLE', 177: 'DESIGNER HANDBAG', 178: 'NEW PHONE', 179: 'TEDDY BEAR', 180: 'SUNGLASSES', 181: 'PEARL NECKLACE', 182: 'CASH REGISTER', 183: 'SKATEBOARD', 184: 'BOX OF DONUTS', 185: 'DIAMOND TIARA', 186: 'DRONE' };
+  175: 'GOLD SNEAKERS', 176: 'GAME CONSOLE', 177: 'DESIGNER HANDBAG', 178: 'NEW PHONE', 179: 'TEDDY BEAR', 180: 'SUNGLASSES', 181: 'PEARL NECKLACE', 182: 'CASH REGISTER', 183: 'SKATEBOARD', 184: 'BOX OF DONUTS', 185: 'DIAMOND TIARA', 186: 'DRONE',
+  187: 'GOLDEN BANANA', 188: 'SAFARI HAT', 189: 'ZOO KEYS', 190: 'GIANT EGG', 191: 'PANDA PLUSH', 192: 'TICKET MONEY', 193: 'CAMERA', 194: 'GIANT PEARL', 195: 'PEACOCK FEATHER', 196: 'GOLDEN LION', 197: 'JAR OF HONEY', 198: 'CRYSTAL PENGUIN' };
 
 // ---- level 2: the museum
 const MUSEUM_GROUND = [
@@ -930,6 +932,55 @@ const MALL_UPSTAIRS = [
   '##############################',
 ];
 
+// ---- level 17: the zoo. A garden path with a fountain, and seventeen places behind it: animal houses, a gift shop, a cafe and the keeper's office. Ninety-six things to rob (things, not animals).
+//  zoo pieces (on level 17 these letters mean): [ an animal on its little island (which animal depends on the house)  ] rocks, trees, ice or bamboo  { a glass tank  } a pool
+//  ( the elephant and z the giraffe (four squares each)  / a sign  | a wheelbarrow of hay  ) till  < bench  > flower planter  - shop shelf
+const ZOO_GROUND = [
+  '##############################',
+  '#0]/]2#1].]1#{{.{{#]}}}]##UU##',
+  '#.....#.....#.....#@[.[@##UU##',
+  '#.[.[.#.[.[.#{4.4{#.....#....#',
+  '#..3..#..[..#7....#.[8..#.../#',
+  '#7[.].#2.].7#{.3.{#.....#....#',
+  '#.....#.....#..[..#7.].4#....#',
+  '#4...6#3...9#6...2#3....#....#',
+  '###D#####D#####D#####D####.###',
+  '#...........................P#',
+  '#P...........................#',
+  '###D#####..###..#####D####D###',
+  '#e...e#0.....1...2#!...!#...1#',
+  '#-.5.-#....]......#.[.].#..]]#',
+  '#.....#.........[.#.....#.!..#',
+  '#5.h.2#3.....4...6#7.}.3#...]#',
+  '#.....#..}}.....[.#[...[#.|.3#',
+  '#7[..)#...........#.....#....#',
+  '#e6.9e#7/.9.2P..P6#2]./4#.^6r#',
+  '##############EE##############',
+];
+
+const ZOO_UPSTAIRS = [
+  '##############################',
+  '#]9.9]#{{.{{#{{.{{#]].]]##VV##',
+  '#.....#.....#.....#.[.5.##VV##',
+  '#.}}..#]8.8]#{.4.{#.....#....#',
+  '#.[.4.#.....#.....#5.[.1#.../#',
+  '#.....#{.[.{#]7.2]#.....#....#',
+  '#7.].[#@...7#.....#].7.]#....#',
+  '#....2#....3#3...9#6....#....#',
+  '###D#####D#####D#####D####.###',
+  '#...........................P#',
+  '#P...........................#',
+  '###D#####D####..#####D####D###',
+  '#4...4#9...4#{...6#]...3#...3#',
+  '#.}}..#.].[.#.....#.....#.d..#',
+  '#.[.8.#.....#.[.[.#6.[.7#...b#',
+  '#.....#7.].3#..!..#.....#.6..#',
+  '#2.[.]#.....#.[.[.#d...]#...P#',
+  '#..}..#.[.[.#.....#.....#....#',
+  '#7]..3#2]./0#1K.)5#2P.54#.0.@#',
+  '##############################',
+];
+
 const LEVELS = [
   { title: 'THE HOUSE', done: 'FIRST LEVEL COMPLETE', place: 'house', ground: GROUND, upstairs: UPSTAIRS,
     names: ['FRONT YARD', 'GROUND FLOOR', 'UPSTAIRS'],
@@ -1011,9 +1062,19 @@ const LEVELS = [
               f2: [[4,14,'>'],[4,15,'>'],[5,14,'<'],[5,15,'<'],[28,14,'>'],[28,15,'>'],[29,14,'<'],[29,15,'<'],[37,14,'>'],[37,15,'>'],[38,14,'<'],[38,15,'<'],[18,14,'{'],[18,15,'{'],[22,14,'>'],[22,15,'>']] },
     cops: { f1: [[3,3,[[3,3],[2,2],[4,6],[3,7]]], [9,4,[[9,4],[8,2],[10,6],[9,7]]], [15,4,[[15,4],[14,2],[16,6],[15,7]]], [21,3,[[21,3],[20,2],[22,6],[21,7]]], [3,14,[[3,14],[2,13],[4,17],[3,12]]], [8,14,[[8,14],[11,12],[8,16],[11,18]]], [11,14,[[11,14],[11,16],[8,12],[9,18]]], [9,16,[[9,16],[8,18],[11,16],[10,14]]], [21,14,[[21,14],[20,13],[22,17],[21,12]]], [27,15,[[27,15],[26,13],[27,17],[26,12]]], [5,9,[[5,9],[27,10],[14,10]]], [22,10,[[22,10],[3,10],[16,9]]], [17,9,[[17,9],[2,9],[27,9]]], [10,10,[[10,10],[20,10],[2,10]]], [13,9,[[13,9],[24,9],[6,9]]], [26,5,[[26,5],[27,10],[25,9],[26,6]]]],
             f2: [[3,4,[[3,4],[2,2],[4,6],[3,7]]], [9,3,[[9,3],[8,2],[10,6],[9,7]]], [15,4,[[15,4],[14,2],[16,6],[15,7]]], [21,3,[[21,3],[20,2],[22,6],[21,7]]], [3,15,[[3,15],[2,13],[4,17],[3,12]]], [9,14,[[9,14],[8,13],[10,17],[9,12]]], [14,13,[[14,13],[16,15],[14,17],[15,12]]], [16,13,[[16,13],[14,15],[16,17],[15,18]]], [21,14,[[21,14],[20,13],[22,17],[21,12]]], [27,15,[[27,15],[26,13],[27,17],[26,12]]], [5,9,[[5,9],[27,10],[14,10]]], [20,10,[[20,10],[3,9],[15,9]]], [11,10,[[11,10],[1,9],[22,10]]], [24,9,[[24,9],[8,9],[27,10]]], [16,9,[[16,9],[26,9],[4,10]]], [26,5,[[26,5],[25,4],[27,9],[27,6]]]] } },
+  { title: 'THE ZOO', done: 'SEVENTEENTH LEVEL COMPLETE', place: 'zoo', ground: ZOO_GROUND, upstairs: ZOO_UPSTAIRS, lootBase: 186,
+    names: ['THE ZOO GATE', 'THE ZOO PATH', 'UPSTAIRS HOUSES'],
+    flats: { f1: [[1,1,5,7],[7,1,11,7],[13,1,17,7],[19,1,23,7],[1,12,5,18],[7,12,17,18],[19,12,23,18],[25,12,28,18]], f2: [[1,1,5,7],[7,1,11,7],[13,1,17,7],[19,1,23,7],[1,12,5,18],[7,12,11,18],[13,12,17,18],[19,12,23,18],[25,12,28,18]] },
+    flatWord: 'PLACES', flatNames: ['LION HOUSE', 'MONKEY HOUSE', 'REPTILE HOUSE', 'PENGUIN HOUSE', 'GIFT SHOP', 'SAVANNA HALL', 'BEAR HOUSE', 'FEED STORE', 'BIRD HOUSE', 'AQUARIUM', 'BUG HOUSE', 'PANDA HOUSE', 'CROCODILE HOUSE', 'OWL HOUSE', 'CAFE', "VET'S ROOM", "KEEPER'S OFFICE"],
+    stretch: { cols: [1,1,4,4,7,7,10,13,16,16,19,19,22,24,24], rows: [2,4,6,9,9,9,9,13,15,17] },
+    extras: { f1: [[12,21,'('],[13,21,'('],[12,22,'('],[13,22,'('],[17,22,'z'],[18,22,'z'],[17,23,'z'],[18,23,'z'],        // the elephant and the giraffe in the savanna hall; then the fountain, benches and flower planters down the middle of the path: [column, row, piece] on the grown map
+                   [19,14,'}'],[20,14,'}'],[19,15,'}'],[20,15,'}'],[4,14,'>'],[4,15,'>'],[5,14,'<'],[5,15,'<'],[13,14,'>'],[13,15,'>'],[12,14,'<'],[12,15,'<'],[28,14,'>'],[28,15,'>'],[29,14,'<'],[29,15,'<'],[37,14,'>'],[37,15,'>'],[38,14,'<'],[38,15,'<']],
+              f2: [[4,14,'>'],[4,15,'>'],[5,14,'<'],[5,15,'<'],[28,14,'>'],[28,15,'>'],[29,14,'<'],[29,15,'<'],[37,14,'>'],[37,15,'>'],[38,14,'<'],[38,15,'<'],[18,14,'{'],[18,15,'{'],[13,14,'>'],[13,15,'>'],[12,14,'<'],[12,15,'<']] },
+    cops: { f1: [[3,2,[[3,2],[1,3],[3,6],[5,3]]], [9,2,[[9,2],[7,4],[11,4],[9,6]]], [15,4,[[15,4],[14,2],[16,6],[15,7]]], [21,3,[[21,3],[19,5],[23,3],[22,7]]], [3,14,[[3,14],[2,12],[4,16],[3,12]]], [8,13,[[8,13],[12,12],[9,17],[8,16]]], [12,16,[[12,16],[10,13],[12,14],[11,17]]], [15,15,[[15,15],[14,12],[17,13],[15,18]]], [21,14,[[21,14],[19,13],[23,17],[21,12]]], [26,15,[[26,15],[25,13],[27,17],[26,12]]], [5,9,[[5,9],[27,10],[14,10]]], [22,10,[[22,10],[3,10],[16,9]]], [17,9,[[17,9],[2,9],[27,9]]], [10,10,[[10,10],[20,10],[2,10]]], [13,9,[[13,9],[24,9],[6,9]]], [8,9,[[8,9],[18,10],[26,10]]], [26,5,[[26,5],[27,10],[25,9],[26,6]]]],
+            f2: [[3,5,[[3,5],[1,2],[5,2],[2,7]]], [9,4,[[9,4],[8,2],[10,6],[9,7]]], [15,4,[[15,4],[14,2],[16,6],[15,7]]], [21,3,[[21,3],[19,5],[23,3],[22,7]]], [3,15,[[3,15],[1,13],[5,15],[3,12]]], [9,14,[[9,14],[7,13],[11,16],[9,12]]], [14,13,[[14,13],[16,13],[13,17],[15,12]]], [16,17,[[16,17],[13,15],[17,13],[15,16]]], [21,13,[[21,13],[19,15],[23,17],[21,12]]], [27,15,[[27,15],[25,13],[27,17],[25,17]]], [5,9,[[5,9],[27,10],[14,10]]], [20,10,[[20,10],[3,9],[15,9]]], [11,10,[[11,10],[1,9],[22,10]]], [24,9,[[24,9],[8,9],[27,10]]], [16,9,[[16,9],[26,9],[4,10]]], [8,10,[[8,10],[18,9],[2,10]]], [26,5,[[26,5],[25,4],[27,9],[27,6]]]] } },
 ];
 let level = 0;
-const NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty', 'Twenty-one', 'Twenty-two', 'Twenty-three', 'Twenty-four', 'Twenty-five', 'Twenty-six', 'Twenty-seven', 'Twenty-eight', 'Twenty-nine', 'Thirty', 'Thirty-one', 'Thirty-two'];
+const NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty', 'Twenty-one', 'Twenty-two', 'Twenty-three', 'Twenty-four', 'Twenty-five', 'Twenty-six', 'Twenty-seven', 'Twenty-eight', 'Twenty-nine', 'Thirty', 'Thirty-one', 'Thirty-two', 'Thirty-three', 'Thirty-four'];
 
 // ============================================================
 //  Helpers
@@ -2056,6 +2117,238 @@ function mallFurniture(B, G, c, r, t) {
   }
 }
 
+// ---- the zoo's pieces
+function zooBeast(B, T, y, s, o) {              // a four-legged animal out of boxes, s times the sizes given, standing at height y with its nose towards +x
+  const q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0 * s, y + y0 * s, z0 * s, x1 * s, y + y1 * s, z1 * s, col, m || 0, T);
+  const L = o.len / 2, w = o.wid / 2, lg = o.leg, top = lg + o.tall, lw = o.legW || 0.07, legCol = o.legCol || o.col, black = C('#111318');
+  q(-L, lg, -w, L, top, w, o.col);
+  for (const lx of [-L + 0.01, L - lw - 0.01]) for (const lz of [-w, w - lw]) q(lx, 0, lz, lx + lw, lg, lz + lw, legCol);
+  const nk = o.neck || 0, nw = o.neckW || 0.06, hl = o.headL, hh = o.headH, hw = (o.headW || o.wid * 0.7) / 2, hx = L - 0.06, hy = top + nk - hh * 0.55 + (o.headUp || 0);
+  if (nk > 0.05) q(L - 0.14, top - 0.06, -nw, L, top + nk, nw, o.neckCol || o.col);
+  q(hx, hy, -hw, hx + hl, hy + hh, hw, o.headCol || o.col);
+  if (o.snout) q(hx + hl, hy, -hw * 0.6, hx + hl + o.snout, hy + hh * 0.55, hw * 0.6, o.snoutCol || o.headCol || o.col);
+  const ex = hx + hl * 0.6, ey = hy + hh * 0.58, eye = o.eyeCol || black;
+  q(ex, ey, -hw - 0.006, ex + 0.035, ey + 0.035, -hw, eye, o.eyeCol ? 9 : 0); q(ex, ey, hw, ex + 0.035, ey + 0.035, hw + 0.006, eye, o.eyeCol ? 9 : 0);
+  if (o.ears) { const e = o.ears; q(hx + 0.02, hy + hh, -hw, hx + 0.02 + e, hy + hh + e, -hw + e, o.earCol || o.col); q(hx + 0.02, hy + hh, hw - e, hx + 0.02 + e, hy + hh + e, hw, o.earCol || o.col); }
+  if (o.tail) q(-L - 0.03, top - o.tail, -0.02, -L, top - 0.03, 0.02, o.tailCol || o.col);
+  return { q, L, w, lg, top, hx, hy, hl, hh, hw };
+}
+function zooElephant(B, T, y, s, col, tusk) {
+  const m = zooBeast(B, T, y, s, { len: 0.62, wid: 0.32, leg: 0.26, tall: 0.3, legW: 0.11, col, headL: 0.2, headH: 0.28, headW: 0.26, headUp: 0.03, tail: 0.24 });
+  const q = m.q, fx = m.hx + m.hl, dk = C('#6f7178');
+  q(m.hx + 0.01, m.hy + 0.01, -m.hw - 0.13, m.hx + 0.04, m.hy + 0.27, -m.hw, col); q(m.hx + 0.01, m.hy + 0.01, m.hw, m.hx + 0.04, m.hy + 0.27, m.hw + 0.13, col);      // the big ears
+  q(m.hx + 0.04, m.hy + 0.05, -m.hw - 0.1, m.hx + 0.045, m.hy + 0.22, -m.hw - 0.02, dk); q(m.hx + 0.04, m.hy + 0.05, m.hw + 0.02, m.hx + 0.045, m.hy + 0.22, m.hw + 0.1, dk);
+  q(fx, m.hy - 0.14, -0.04, fx + 0.07, m.hy + 0.16, 0.04, col); q(fx + 0.01, m.hy - 0.3, -0.035, fx + 0.07, m.hy - 0.14, 0.035, col); q(fx + 0.07, m.hy - 0.3, -0.035, fx + 0.15, m.hy - 0.25, 0.035, col);      // the trunk, curling up at the end
+  q(fx - 0.02, m.hy - 0.03, -m.hw * 0.72 - 0.02, fx + 0.12, m.hy + 0.015, -m.hw * 0.72 + 0.02, tusk); q(fx - 0.02, m.hy - 0.03, m.hw * 0.72 - 0.02, fx + 0.12, m.hy + 0.015, m.hw * 0.72 + 0.02, tusk);
+  for (const lx of [-m.L + 0.01, m.L - 0.12]) for (const lz of [-m.w, m.w - 0.11]) q(lx - 0.004, 0, lz - 0.004, lx + 0.114, 0.035, lz + 0.114, dk);
+  q(-m.L - 0.035, m.top - 0.3, -0.03, -m.L + 0.005, m.top - 0.24, 0.03, dk);
+}
+function zooFurniture(B, G, c, r, t) {
+  const room = mallShop(G, c, r);               // 0 lions  1 monkeys  2 reptiles  3 penguins  4 gift shop  5 savanna  6 bears  7 feed store  8 birds  9 aquarium  10 bugs  11 pandas  12 crocodiles  13 owls  14 cafe  15 vet  16 office
+  if (t === '<' || t === '>' || t === ')') { mallFurniture(B, G, c, r, t); return; }
+  if (t === '-') { airFurniture(B, G, c, r, t); return; }
+  if ((room === -1 && (t === '}' || t === '{')) || (room === 4 && t === '[') || (room === 14 && t === '{')) { mallFurniture(B, G, c, r, t); return; }      // the fountain and the drinks machines; the gift shop's rack of zoo shirts
+  if (room === 9 && '{[]'.includes(t)) { seaFurniture(B, G, c, r, t === '{' ? '-' : t === ']' ? '{' : ')'); return; }                                       // the aquarium: fish tanks, jellyfish tubes and a giant clam
+  const wall = (dc, dr) => same(G, c + dc, r + dr, '#');
+  const o = wall(0, -1) ? 0 : wall(0, 1) ? 1 : wall(-1, 0) ? 2 : wall(1, 0) ? 3 : (c + r) % 4;
+  const TW = TF(c + 0.5, 0, r + 0.5, [0, Math.PI, -Math.PI / 2, Math.PI / 2][o]);     // z = -0.5 is the wall behind the piece, z = +0.5 is the room
+  const wb = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0, y0, z0, x1, y1, z1, col, m || 0, TW);
+  const k = c * 5 + r * 3, ang = (k % 8) * Math.PI / 4 + 0.3, T = TF(c + 0.5, 0, r + 0.5, ang);
+  const tb = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0, y0, z0, x1, y1, z1, col, m || 0, T);
+  const wood = C('#7a5a36'), dwood = C('#5b4228'), stone = C('#9a9a94'), dstone = C('#7a7a76'), leaf = C('#2f8f4a'), dleaf = C('#1f6a35'), black = C('#111318'), white = C('#f4f1ea'), water = C('#4fc3ff'), yel = C('#ffd84a'), steel = C('#c9cdd6'), dsteel = C('#5b606c'), red = C('#e8334a');
+  const ISLE = ['#c9b07a', '#3f7a45', '#c9b07a', '#e6f4fb', 0, '#b9a85a', '#6f7d5a', 0, '#3f7a45', 0, 0, '#4a8a4a', '#b8a06a', '#3a5a3a', 0, 0, 0][room];
+  const HB = ISLE ? 0.1 : 0;                    // the animals stand on a low island of sand, grass or ice with a log round its edge
+  const joined = (dc, dr) => '[]}(z'.includes((G[r + dr] || [])[c + dc] || '#');
+  const isle = () => {
+    if (!ISLE) return;
+    const rim = C(room === 3 ? '#9fcfe6' : '#6f553a');
+    B.box(c, 0, r, c + 1, 0.1, r + 1, C(ISLE));
+    if (!joined(-1, 0)) B.box(c, 0, r, c + 0.06, 0.2, r + 1, rim); if (!joined(1, 0)) B.box(c + 0.94, 0, r, c + 1, 0.2, r + 1, rim);
+    if (!joined(0, -1)) B.box(c, 0, r, c + 1, 0.2, r + 0.06, rim); if (!joined(0, 1)) B.box(c, 0, r + 0.94, c + 1, 0.2, r + 1, rim);
+  };
+  const bird = (Tb, y, z, body, wing, beak, sc) => {      // a little bird facing +x
+    const q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0 * sc, y + y0 * sc, z + z0 * sc, x1 * sc, y + y1 * sc, z + z1 * sc, col, m || 0, Tb);
+    q(-0.045, 0, -0.045, 0.045, 0.17, 0.045, body); q(-0.045, 0.17, -0.045, 0.055, 0.26, 0.045, body); q(0.055, 0.18, -0.016, 0.095, 0.22, 0.016, beak);
+    q(-0.035, 0.03, -0.058, 0.035, 0.14, -0.045, wing); q(-0.035, 0.03, 0.045, 0.035, 0.14, 0.058, wing); q(-0.075, -0.14, -0.022, -0.035, 0.04, 0.022, wing);
+    q(0.025, 0.2, -0.05, 0.045, 0.225, -0.045, black); q(0.025, 0.2, 0.045, 0.045, 0.225, 0.05, black);
+  };
+  const owl = (Tb, y, z) => {                   // an owl with big yellow eyes that shine in the dark
+    const q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0, y + y0, z + z0, x1, y + y1, z + z1, col, m || 0, Tb), br = C('#8a6a45'), lt = C('#d9c39a');
+    q(-0.09, 0, -0.1, 0.09, 0.24, 0.1, br); q(0.09, 0.02, -0.07, 0.1, 0.2, 0.07, lt); q(-0.09, 0.24, -0.11, 0.09, 0.4, 0.11, br);
+    q(0.09, 0.29, -0.085, 0.1, 0.37, -0.02, yel, 9); q(0.09, 0.29, 0.02, 0.1, 0.37, 0.085, yel, 9); q(0.1, 0.31, -0.065, 0.105, 0.35, -0.04, black); q(0.1, 0.31, 0.04, 0.105, 0.35, 0.065, black);
+    q(0.09, 0.26, -0.015, 0.13, 0.29, 0.015, C('#e08a1e')); q(-0.03, 0.4, -0.11, 0.04, 0.46, -0.07, br); q(-0.03, 0.4, 0.07, 0.04, 0.46, 0.11, br);
+    q(-0.04, 0.04, -0.125, 0.05, 0.22, -0.1, C('#6f553a')); q(-0.04, 0.04, 0.1, 0.05, 0.22, 0.125, C('#6f553a'));
+  };
+  if (t === '(' || t === 'z') {                 // the elephant and the giraffe: four squares make one big island with one big animal in the middle
+    const right = same(G, c + 1, r, t), down = same(G, c, r + 1, t), col = C('#b9a85a'), rim = C('#6f553a');
+    B.box(c, 0, r, c + 1, 0.1, r + 1, col);
+    if (!same(G, c - 1, r, t)) B.box(c, 0, r, c + 0.06, 0.2, r + 1, rim); if (!right) B.box(c + 0.94, 0, r, c + 1, 0.2, r + 1, rim);
+    if (!same(G, c, r - 1, t)) B.box(c, 0, r, c + 1, 0.2, r + 0.06, rim); if (!down) B.box(c, 0, r + 0.94, c + 1, 0.2, r + 1, rim);
+    if (!(right && down)) return;               // the top-left square draws the animal
+    const TA = TF(c + 1, 0, r + 1, t === '(' ? 0.5 : 2.5);
+    if (t === '(') { zooElephant(B, TA, 0.1, 2.5, C('#8d8f96'), white); return; }
+    const gold = C('#e8b84a'), spot = C('#8a4b1c');
+    const m = zooBeast(B, TA, 0.1, 2.05, { len: 0.46, wid: 0.18, leg: 0.42, tall: 0.2, legW: 0.05, col: gold, neck: 0.52, neckW: 0.05, headL: 0.17, headH: 0.1, headW: 0.1, snout: 0.03, snoutCol: C('#d9c39a'), ears: 0.035, tail: 0.26, tailCol: spot }), q = m.q;
+    for (let i = 0; i < 5; i++) { const sx = -m.L + 0.03 + i * 0.085, sy = m.lg + 0.03 + (i % 2) * 0.07; q(sx, sy, -m.w - 0.004, sx + 0.055, sy + 0.06, m.w + 0.004, spot); }
+    for (let i = 0; i < 5; i++) { const sy = m.top + 0.02 + i * 0.095; q(m.L - 0.12 + (i % 2) * 0.05, sy, -0.054, m.L - 0.07 + (i % 2) * 0.05, sy + 0.05, 0.054, spot); }
+    q(m.L - 0.15, m.top, -0.012, m.L - 0.14, m.top + 0.5, 0.012, spot);                                                                         // the short mane down the back of the neck
+    q(m.hx + 0.05, m.hy + m.hh, -0.035, m.hx + 0.07, m.hy + m.hh + 0.05, -0.015, spot); q(m.hx + 0.05, m.hy + m.hh, 0.015, m.hx + 0.07, m.hy + m.hh + 0.05, 0.035, spot);   // little horns
+    for (const lx of [-m.L + 0.01, m.L - 0.06]) for (const lz of [-m.w, m.w - 0.05]) q(lx - 0.003, 0, lz - 0.003, lx + 0.053, 0.04, lz + 0.053, C('#3a2616'));
+  } else if (t === '}') {                       // a pool with a stone edge; pools side by side run together
+    const l = same(G, c - 1, r, '}'), rt = same(G, c + 1, r, '}'), u = same(G, c, r - 1, '}'), d = same(G, c, r + 1, '}'), ice = room === 3;
+    B.box(c, 0, r, c + 1, 0.06, r + 1, dstone, 8);
+    B.box(c + (l ? 0 : 0.1), 0.06, r + (u ? 0 : 0.1), c + 1 - (rt ? 0 : 0.1), 0.1, r + 1 - (d ? 0 : 0.1), C(ice ? '#7fd6ff' : room === 12 ? '#3f9a8a' : '#4fc3ff'), 9);
+    const edge = C(ice ? '#e6f4fb' : '#9a9a94');
+    if (!l) B.box(c, 0, r, c + 0.1, 0.18, r + 1, edge, ice ? 0 : 8); if (!rt) B.box(c + 0.9, 0, r, c + 1, 0.18, r + 1, edge, ice ? 0 : 8);
+    if (!u) B.box(c, 0, r, c + 1, 0.18, r + 0.1, edge, ice ? 0 : 8); if (!d) B.box(c, 0, r + 0.9, c + 1, 0.18, r + 1, edge, ice ? 0 : 8);
+    if (ice) B.box(c + 0.3 + (k % 3) * 0.1, 0.1, r + 0.36, c + 0.62 + (k % 3) * 0.1, 0.15, r + 0.64, white);                                    // a little ice floe
+    else if (room === 12) { B.box(c + 0.3, 0.1, r + 0.42, c + 0.66, 0.125, r + 0.56, C('#3f7a3a')); B.box(c + 0.56, 0.125, r + 0.44, c + 0.6, 0.15, r + 0.47, yel, 9); B.box(c + 0.56, 0.125, r + 0.51, c + 0.6, 0.15, r + 0.54, yel, 9); }   // a crocodile's eyes just above the water
+    else { const px = c + 0.3 + (k % 4) * 0.1, pz = r + 0.3 + (k % 3) * 0.14; B.box(px, 0.1, pz, px + 0.22, 0.112, pz + 0.22, leaf); B.box(px + 0.08, 0.112, pz + 0.08, px + 0.15, 0.15, pz + 0.15, C(k % 2 ? '#ff9ec0' : '#ffffff')); }   // a lily pad with a flower
+  } else if (t === '{') {                       // a glass tank on a cupboard, lit from inside: snakes, lizards and frogs in the reptile house, butterflies and beetles in the bug house
+    const v = (c * 2 + r) % 3, bugs = room === 10;
+    wb(-0.5, 0, -0.44, 0.5, 0.78, 0.1, dwood); wb(-0.5, 0.78, -0.46, 0.5, 0.84, 0.12, wood);
+    wb(-0.46, 0.84, -0.42, 0.46, 1.5, 0.08, C(bugs ? '#24523a' : '#3a4a24'), 9); wb(-0.47, 1.5, -0.43, 0.47, 1.58, 0.09, black); wb(-0.47, 0.84, -0.43, 0.47, 0.88, 0.09, black);
+    wb(-0.46, 0.88, 0.08, 0.46, 0.95, 0.085, C('#d8c58a'), 9);
+    wb(-0.4, 0.95, 0.08, -0.36, 1.3, 0.085, C('#6b4a2b'), 9); wb(-0.4, 1.26, 0.08, 0.1, 1.3, 0.085, C('#6b4a2b'), 9);                             // a branch to climb on
+    for (let i = 0; i < 3; i++) wb(0.2 + i * 0.08, 0.95, 0.08, 0.24 + i * 0.08, 1.12 + ((c + i) % 3) * 0.1, 0.085, C('#5dff8a'), 9);
+    if (bugs) {
+      const BF = ['#ff9a3c', '#5ec8ff', '#ff7eb6', '#ffd84a', '#c77dff'];
+      for (let i = 0; i < 4; i++) { const fx = -0.34 + ((k + i * 3) % 6) * 0.11, fy = 1.02 + ((k * 2 + i * 5) % 5) * 0.09, col = C(BF[(k + i) % 5]); wb(fx, fy, 0.085, fx + 0.05, fy + 0.07, 0.09, col, 9); wb(fx + 0.07, fy, 0.085, fx + 0.12, fy + 0.07, 0.09, col, 9); wb(fx + 0.05, fy + 0.01, 0.085, fx + 0.07, fy + 0.06, 0.09, black); }
+      if (v === 0) { wb(-0.1, 0.95, 0.085, 0.02, 1.0, 0.09, C('#2a1f3d'), 9); wb(0.02, 0.96, 0.085, 0.05, 0.99, 0.09, black); }                  // a beetle on the sand
+    } else if (v === 0) {                       // a green snake wound along the branch
+      for (let i = 0; i < 6; i++) wb(-0.34 + i * 0.07, 1.3 + (i % 2) * 0.03, 0.085, -0.26 + i * 0.07, 1.345 + (i % 2) * 0.03, 0.09, C(i % 2 ? '#8dffa0' : '#2fae5a'), 9);
+      wb(0.08, 1.31, 0.085, 0.15, 1.37, 0.09, C('#2fae5a'), 9); wb(0.15, 1.33, 0.085, 0.19, 1.34, 0.09, red, 9);
+    } else if (v === 1) {                       // an orange lizard on the sand
+      wb(-0.2, 0.95, 0.085, 0.04, 1.0, 0.09, C('#ff9a3c'), 9); wb(0.04, 0.96, 0.085, 0.12, 1.02, 0.09, C('#ff9a3c'), 9); wb(-0.34, 0.95, 0.085, -0.2, 0.975, 0.09, C('#e08a1e'), 9);
+      wb(-0.16, 0.93, 0.085, -0.13, 0.95, 0.09, C('#e08a1e'), 9); wb(0.0, 0.93, 0.085, 0.03, 0.95, 0.09, C('#e08a1e'), 9);
+    } else {                                    // two bright little frogs
+      for (const [fx, col] of [[-0.18, '#5ef0ff'], [0.02, '#ffd84a']]) { wb(fx, 0.95, 0.085, fx + 0.09, 1.01, 0.09, C(col), 9); wb(fx + 0.01, 1.01, 0.085, fx + 0.035, 1.03, 0.09, black); wb(fx + 0.055, 1.01, 0.085, fx + 0.08, 1.03, 0.09, black); }
+    }
+  } else if (t === '/') {                       // a wooden sign: a picture of the animal and some writing
+    const PIC = ['#d9a441', '#8a5a2b', '#2fae5a', '#16181d', '#ff7eb6', '#e8b84a', '#6b4423', '#d9b84a', '#ff7eb6', '#4fc3ff', '#ff9a3c', '#f4f1ea', '#3f7a3a', '#8a6a45', '#e8334a', '#e8334a', '#2f6fd8'];
+    wb(-0.3, 0, -0.42, -0.24, 1.1, -0.36, dwood); wb(0.24, 0, -0.42, 0.3, 1.1, -0.36, dwood);
+    wb(-0.4, 1.0, -0.44, 0.4, 1.62, -0.36, wood); wb(-0.36, 1.04, -0.36, 0.36, 1.58, -0.352, C('#efe6cf'));
+    wb(-0.31, 1.14, -0.352, -0.02, 1.48, -0.346, C(room < 0 ? '#2f8f4a' : PIC[room]), 9); wb(-0.25, 1.48, -0.352, -0.19, 1.53, -0.346, C(room < 0 ? '#2f8f4a' : PIC[room]), 9);
+    for (let i = 0; i < 4; i++) wb(0.04, 1.42 - i * 0.09, -0.352, 0.3 - (i % 2) * 0.08, 1.45 - i * 0.09, -0.346, dwood);
+    wb(-0.42, 1.62, -0.45, 0.42, 1.68, -0.35, dleaf);
+  } else if (t === '|') {                       // a wheelbarrow full of hay, with a pitchfork stuck in it
+    tb(-0.28, 0.3, -0.22, 0.28, 0.5, 0.22, C('#2f6b3a')); tb(-0.24, 0.5, -0.18, 0.24, 0.64, 0.18, C('#d9b84a')); tb(-0.16, 0.64, -0.12, 0.14, 0.7, 0.12, C('#e6c95e'));
+    tb(0.26, 0, -0.04, 0.46, 0.3, 0.04, black); tb(-0.26, 0, -0.18, -0.22, 0.3, -0.14, dsteel); tb(-0.26, 0, 0.14, -0.22, 0.3, 0.18, dsteel);
+    tb(-0.5, 0.42, -0.2, -0.28, 0.46, -0.16, wood); tb(-0.5, 0.42, 0.16, -0.28, 0.46, 0.2, wood);
+    tb(0.04, 0.6, -0.015, 0.07, 1.3, 0.015, wood); tb(0.03, 0.5, -0.07, 0.08, 0.62, 0.07, dsteel);
+  } else if (t === ']') {                       // what the animals live among: it depends on the house
+    isle();
+    if (room === 1 || room === 13) {            // a climbing tree with a tyre swing for the monkeys; a bare old tree with an owl in it
+      const bark = C(room === 1 ? '#6b4a2b' : '#4a3a2c');
+      tb(-0.08, HB, -0.08, 0.08, 2.1, 0.08, bark); tb(0.08, 1.3, -0.04, 0.46, 1.38, 0.04, bark); tb(-0.46, 1.7, -0.04, -0.08, 1.78, 0.04, bark); tb(-0.04, 0.9, 0.08, 0.04, 0.98, 0.44, bark);
+      if (room === 1) {
+        tb(0.2, 1.38, -0.2, 0.5, 1.62, 0.2, leaf); tb(-0.5, 1.78, -0.2, -0.2, 2.0, 0.2, dleaf); tb(-0.22, 2.1, -0.22, 0.22, 2.36, 0.22, leaf); tb(-0.16, 0.98, 0.26, 0.16, 1.16, 0.5, dleaf);
+        tb(0.39, 0.74, -0.008, 0.41, 1.3, 0.008, C('#c9b079')); for (const [a0, b0, a1, b1] of [[0.3, 0.5, 0.5, 0.56], [0.3, 0.68, 0.5, 0.74], [0.3, 0.5, 0.35, 0.74], [0.45, 0.5, 0.5, 0.74]]) tb(a0, b0, -0.04, a1, b1, 0.04, black);
+      } else { tb(0.02, 1.2, 0.08, 0.1, 1.32, 0.085, black); owl(TF(c + 0.5 + 0.27 * T.c, 0, r + 0.5 + 0.27 * T.s, ang), 1.38, 0); tb(-0.3, 1.78, -0.03, -0.24, 2.05, 0.03, bark); }
+    } else if (room === 3) {                    // blocks of ice
+      tb(-0.36, HB, -0.3, 0.34, 0.6, 0.32, C('#dff3ff')); tb(-0.2, 0.6, -0.2, 0.2, 0.9, 0.2, C('#bfe6ff')); tb(0.06, 0.6, 0.02, 0.32, 0.74, 0.3, white); tb(-0.34, 0.26, -0.305, 0.3, 0.3, 0.325, C('#9fcfe6'));
+    } else if (room === 5) {                    // a flat-topped savanna tree
+      tb(-0.08, HB, -0.08, 0.08, 1.7, 0.08, C('#6b4a2b')); tb(0.0, 1.2, -0.04, 0.34, 1.28, 0.04, C('#6b4a2b')); tb(0.3, 1.28, -0.04, 0.36, 1.7, 0.04, C('#6b4a2b'));
+      tb(-0.62, 1.7, -0.5, 0.62, 1.92, 0.5, dleaf); tb(-0.4, 1.92, -0.34, 0.44, 2.08, 0.34, leaf);
+    } else if (room === 7) {                    // bales of hay, stacked
+      const hay = C('#d9b84a'), band = C('#8a6b2b');
+      for (const [x0, y0, z0] of [[-0.44, 0, -0.4], [-0.44, 0, 0.04], [-0.3, 0.4, -0.2]]) { tb(x0, y0, z0, x0 + 0.86, y0 + 0.4, z0 + 0.38, hay); tb(x0 + 0.2, y0 - 0.002, z0 - 0.004, x0 + 0.24, y0 + 0.402, z0 + 0.384, band); tb(x0 + 0.62, y0 - 0.002, z0 - 0.004, x0 + 0.66, y0 + 0.402, z0 + 0.384, band); }
+    } else if (room === 8) {                    // a perch with two parrots
+      tb(-0.035, HB, -0.035, 0.035, 1.3, 0.035, wood); tb(-0.03, 1.3, -0.36, 0.03, 1.35, 0.36, wood); tb(-0.2, HB, -0.2, 0.2, HB + 0.05, 0.2, dwood);
+      bird(T, 1.35, -0.2, C(k % 2 ? '#e8334a' : '#2f6fd8'), C(k % 2 ? '#2f6fd8' : '#ffd84a'), yel, 1.25); bird(T, 1.35, 0.2, C(k % 2 ? '#2fae5a' : '#e8334a'), C(k % 2 ? '#ffd84a' : '#2fae5a'), C('#2a2d33'), 1.25);
+    } else if (room === 10 || room === 12) {    // a big jungle plant in a pot; tall reeds by the crocodile pool
+      if (room === 10) { tb(-0.22, 0, -0.22, 0.22, 0.4, 0.22, C('#b5532f')); tb(-0.26, 0.4, -0.26, 0.26, 0.46, 0.26, C('#9c4526')); }
+      const y0 = room === 10 ? 0.46 : HB;
+      for (let i = 0; i < 6; i++) { const TL = TF(c + 0.5, 0, r + 0.5, ang + i * 1.05), h = y0 + 0.5 + (i % 3) * 0.3; B.box(0.0, y0, -0.02, 0.04, h, 0.02, dleaf, 0, TL); B.box(0.02, h - 0.04, -0.12, 0.4, h + 0.02, 0.12, i % 2 ? leaf : dleaf, 0, TL); if (room === 12) B.box(-0.02, h, -0.035, 0.05, h + 0.22, 0.035, C('#6b4a2b'), 0, TL); }
+      if (room === 10) tb(-0.07, 1.2, -0.07, 0.07, 1.34, 0.07, C('#ff5a7a'));
+    } else if (room === 11) {                   // bamboo
+      for (let i = 0; i < 6; i++) {
+        const bx = -0.32 + (i % 3) * 0.3 + (i > 2 ? 0.08 : 0), bz = -0.2 + (i > 2 ? 0.36 : 0), h = 1.5 + ((k + i * 2) % 4) * 0.25, col = C(i % 2 ? '#6fae4a' : '#8fc35a');
+        tb(bx, HB, bz, bx + 0.07, h, bz + 0.07, col);
+        for (let j = 1; j < 5; j++) tb(bx - 0.006, HB + j * h / 5, bz - 0.006, bx + 0.076, HB + j * h / 5 + 0.02, bz + 0.076, dleaf);
+        tb(bx + 0.07, h - 0.3, bz, bx + 0.3, h - 0.24, bz + 0.07, leaf); tb(bx - 0.22, h - 0.55, bz, bx, h - 0.49, bz + 0.07, leaf);
+      }
+    } else if (room === 15) {                   // the vet's medicine cabinet, white with a red cross
+      wb(-0.42, 0, -0.46, 0.42, 1.9, -0.1, white); wb(-0.44, 1.9, -0.48, 0.44, 1.96, -0.08, steel); wb(-0.005, 0.1, -0.1, 0.005, 1.8, -0.095, steel);
+      wb(-0.3, 1.3, -0.1, -0.1, 1.38, -0.094, red, 9); wb(-0.24, 1.24, -0.1, -0.16, 1.44, -0.094, red, 9);
+      for (let i = 0; i < 3; i++) wb(0.1 + i * 0.1, 1.2 + (i % 2) * 0.3, -0.1, 0.16 + i * 0.1, 1.36 + (i % 2) * 0.3, -0.094, C(['#5ec8ff', '#8dffa0', '#ffd84a'][i]), 9);
+      wb(-0.06, 0.9, -0.1, -0.03, 1.0, -0.08, dsteel); wb(0.03, 0.9, -0.1, 0.06, 1.0, -0.08, dsteel);
+    } else {                                    // rocks, with a tuft of grass (and a log in the bear house)
+      B.box(-0.36, HB, -0.3, 0.32, 0.5, 0.3, stone, 8, T); B.box(-0.22, 0.5, -0.2, 0.2, 0.78, 0.18, dstone, 8, TF(c + 0.5, 0, r + 0.5, ang + 0.6)); B.box(0.1, HB, 0.16, 0.42, 0.3, 0.42, dstone, 8, T);
+      for (let i = 0; i < 3; i++) tb(-0.44 + i * 0.05, HB, 0.3 + (i % 2) * 0.05, -0.42 + i * 0.05, 0.34 + i * 0.06, 0.32 + (i % 2) * 0.05, leaf);
+      if (room === 6) { tb(-0.46, HB, -0.46, 0.3, 0.26, -0.3, C('#6b4a2b')); tb(0.3, HB + 0.02, -0.44, 0.31, 0.24, -0.32, C('#c9a877')); }
+    }
+  } else if (t === '[') {
+    isle();
+    if (room === 14) {                          // the cafe: a round table with two stools, a cup and a slice of cake
+      tb(-0.32, 0.7, -0.32, 0.32, 0.75, 0.32, white); tb(-0.04, 0.04, -0.04, 0.04, 0.7, 0.04, dsteel); tb(-0.2, 0, -0.2, 0.2, 0.04, 0.2, dsteel);
+      for (const sx of [-0.42, 0.42]) { tb(sx - 0.03, 0, -0.03, sx + 0.03, 0.42, 0.03, dsteel); tb(sx - 0.07, 0.42, -0.14, sx + 0.07, 0.48, 0.14, C(k % 2 ? '#2f8f4a' : '#e08a1e')); }
+      tb(-0.18, 0.75, -0.06, -0.08, 0.84, 0.04, C('#e8334a')); tb(0.04, 0.75, -0.1, 0.2, 0.765, 0.06, white); tb(0.07, 0.765, -0.07, 0.17, 0.83, 0.03, C('#ff9ec0')); tb(0.07, 0.83, -0.07, 0.17, 0.85, 0.03, C('#6b3a1e'));
+    } else if (room === 15) {                   // the vet's steel table, with a lamp over it and a first-aid box
+      tb(-0.46, 0.76, -0.3, 0.46, 0.82, 0.3, steel); for (const [px, pz] of [[-0.42, -0.26], [0.36, -0.26], [-0.42, 0.2], [0.36, 0.2]]) tb(px, 0, pz, px + 0.06, 0.76, pz + 0.06, dsteel);
+      tb(-0.4, 0.82, -0.24, 0.1, 0.84, 0.24, C('#9fd8ff')); tb(0.18, 0.82, -0.12, 0.4, 0.96, 0.08, white); tb(0.26, 0.96, -0.05, 0.32, 0.965, 0.01, red, 9); tb(0.28, 0.96, -0.07, 0.3, 0.965, 0.03, red, 9);
+      tb(-0.44, 0.82, -0.28, -0.4, 1.6, -0.24, dsteel); tb(-0.44, 1.56, -0.28, -0.1, 1.6, -0.24, dsteel); tb(-0.2, 1.46, -0.34, 0.0, 1.56, -0.18, C('#fff3c4'), 9);
+    } else if (room === 0) {                    // a lion with a dark mane, or a lioness
+      const tawny = C('#d9a441'), mane = C('#8a4b1c'), male = (c + r) % 2 === 0;
+      const m = zooBeast(B, T, HB, 1.45, { len: 0.6, wid: 0.22, leg: 0.22, tall: 0.2, col: tawny, neck: 0.07, neckW: 0.08, headL: 0.17, headH: 0.19, headW: 0.2, snout: 0.06, snoutCol: C('#f1dcae'), ears: 0.045, tail: 0.24 }), q = m.q;
+      if (male) { q(m.L - 0.2, m.top - 0.16, -0.16, m.L - 0.02, m.hy + m.hh + 0.07, 0.16, mane); q(m.hx - 0.0, m.hy - 0.05, -0.13, m.hx + 0.05, m.hy + m.hh + 0.05, 0.13, mane); }
+      q(-m.L - 0.05, m.top - 0.3, -0.035, -m.L + 0.01, m.top - 0.23, 0.035, mane); q(m.hx + m.hl + 0.06, m.hy + 0.06, -0.025, m.hx + m.hl + 0.065, m.hy + 0.1, 0.025, black);
+    } else if (room === 5) {                    // a zebra
+      const m = zooBeast(B, T, HB, 1.5, { len: 0.6, wid: 0.18, leg: 0.3, tall: 0.2, legW: 0.055, col: white, neck: 0.17, neckW: 0.055, headL: 0.2, headH: 0.12, headW: 0.12, snout: 0.05, snoutCol: C('#2a2d33'), ears: 0.04, tail: 0.24, tailCol: black }), q = m.q;
+      for (let i = 0; i < 6; i++) q(-m.L + 0.04 + i * 0.095, m.lg - 0.003, -m.w - 0.004, -m.L + 0.08 + i * 0.095, m.top + 0.004, m.w + 0.004, black);
+      for (let i = 0; i < 3; i++) q(m.L - 0.142, m.top + 0.01 + i * 0.055, -0.059, m.L + 0.002, m.top + 0.035 + i * 0.055, 0.059, black);
+      q(m.L - 0.16, m.top - 0.02, -0.012, m.L - 0.14, m.top + 0.2, 0.012, black);
+      for (const lx of [-m.L + 0.01, m.L - 0.065]) for (const lz of [-m.w, m.w - 0.055]) { q(lx - 0.003, 0, lz - 0.003, lx + 0.058, 0.04, lz + 0.058, black); q(lx - 0.003, 0.12, lz - 0.003, lx + 0.058, 0.15, lz + 0.058, black); q(lx - 0.003, 0.21, lz - 0.003, lx + 0.058, 0.24, lz + 0.058, black); }
+    } else if (room === 6) {                    // a brown bear
+      const fur = C('#6b4423');
+      const m = zooBeast(B, T, HB, 1.5, { len: 0.6, wid: 0.3, leg: 0.18, tall: 0.27, legW: 0.1, col: fur, neck: 0.03, headL: 0.18, headH: 0.2, headW: 0.23, snout: 0.07, snoutCol: C('#b08a5a'), ears: 0.05, tail: 0.07 });
+      m.q(m.hx + m.hl + 0.07, m.hy + 0.06, -0.025, m.hx + m.hl + 0.075, m.hy + 0.1, 0.025, black);
+    } else if (room === 12) {                   // a crocodile, lying flat with its jaws a little open
+      const g = C('#3f7a3a'), dg = C('#2f5f2c'), s = 0.82, q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0 * s, HB + y0 * s, z0 * s, x1 * s, HB + y1 * s, z1 * s, col, m || 0, T);
+      q(-0.3, 0.04, -0.12, 0.2, 0.16, 0.12, g); q(0.2, 0.05, -0.09, 0.36, 0.15, 0.09, g); q(0.36, 0.05, -0.06, 0.58, 0.085, 0.06, C('#c9d6a8')); q(0.36, 0.11, -0.06, 0.58, 0.15, 0.06, g);
+      for (let i = 0; i < 5; i++) for (const tz of [-0.06, 0.05]) q(0.38 + i * 0.04, 0.085, tz, 0.395 + i * 0.04, 0.11, tz + 0.01, white);
+      q(0.24, 0.15, -0.08, 0.29, 0.18, -0.04, yel, 9); q(0.24, 0.15, 0.04, 0.29, 0.18, 0.08, yel, 9);
+      q(-0.42, 0.05, -0.085, -0.3, 0.15, 0.085, g); q(-0.54, 0.05, -0.055, -0.42, 0.13, 0.055, g); q(-0.64, 0.05, -0.025, -0.54, 0.1, 0.025, g);
+      for (let i = 0; i < 6; i++) q(-0.5 + i * 0.11, 0.16 - (i < 2 ? 0.03 : 0), -0.02, -0.45 + i * 0.11, 0.19 - (i < 2 ? 0.03 : 0), 0.02, dg);
+      for (const [lx, lz] of [[-0.24, -0.2], [0.1, -0.2], [-0.24, 0.12], [0.1, 0.12]]) q(lx, 0, lz, lx + 0.1, 0.07, lz + 0.08, dg);
+    } else if (room === 2) {                    // a giant tortoise
+      const sh = C('#5a6b2f'), sh2 = C('#7a8a3f'), skin = C('#8a8a5a'), s = 1.3, q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0 * s, HB + y0 * s, z0 * s, x1 * s, HB + y1 * s, z1 * s, col, m || 0, T);
+      q(-0.26, 0.08, -0.2, 0.26, 0.2, 0.2, sh); q(-0.2, 0.2, -0.15, 0.2, 0.28, 0.15, sh2); q(-0.12, 0.28, -0.09, 0.12, 0.33, 0.09, sh); q(-0.27, 0.07, -0.21, 0.27, 0.1, 0.21, C('#3f4a1f'));
+      q(0.26, 0.1, -0.05, 0.38, 0.2, 0.05, skin); q(0.34, 0.16, -0.055, 0.36, 0.18, 0.055, black); q(-0.32, 0.1, -0.015, -0.26, 0.13, 0.015, skin);
+      for (const [lx, lz] of [[-0.22, -0.24], [0.12, -0.24], [-0.22, 0.16], [0.12, 0.16]]) q(lx, 0, lz, lx + 0.1, 0.1, lz + 0.08, skin);
+    } else if (room === 3) {                    // a penguin (two on some islands)
+      const peng = (z, sc, a) => {
+        const TP = TF(c + 0.5, 0, r + 0.5, ang + a), q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0 * sc, HB + y0 * sc, z + z0 * sc, x1 * sc, HB + y1 * sc, z + z1 * sc, col, m || 0, TP), org = C('#ff9a3c');
+        q(-0.09, 0.04, -0.1, 0.09, 0.4, 0.1, black); q(0.09, 0.06, -0.07, 0.1, 0.36, 0.07, white); q(-0.08, 0.4, -0.08, 0.08, 0.54, 0.08, black); q(0.08, 0.44, -0.025, 0.15, 0.48, 0.025, org);
+        q(0.08, 0.485, -0.065, 0.085, 0.515, -0.035, white); q(0.08, 0.485, 0.035, 0.085, 0.515, 0.065, white); q(-0.02, 0, -0.09, 0.12, 0.04, -0.02, org); q(-0.02, 0, 0.02, 0.12, 0.04, 0.09, org);
+        q(-0.04, 0.14, -0.13, 0.04, 0.38, -0.1, black); q(-0.04, 0.14, 0.1, 0.04, 0.38, 0.13, black);
+      };
+      peng(k % 2 ? -0.2 : 0, 1.3, 0); if (k % 2) peng(0.22, 0.9, 0.5);
+    } else if (room === 8) {                    // a pink flamingo, standing on one leg
+      const pink = C('#ff8fb0'), dp = C('#ff6f91'), s = 1.35, q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0 * s, HB + y0 * s, z0 * s, x1 * s, HB + y1 * s, z1 * s, col, m || 0, T);
+      q(-0.012, 0, -0.012, 0.012, 0.44, 0.012, dp); q(-0.012, 0.24, 0.02, 0.012, 0.44, 0.044, dp); q(-0.012, 0.24, 0.02, 0.09, 0.262, 0.044, dp); q(-0.03, 0, -0.03, 0.06, 0.015, 0.03, dp);
+      q(-0.16, 0.42, -0.075, 0.1, 0.58, 0.075, pink); q(-0.24, 0.48, -0.04, -0.16, 0.55, 0.04, dp); q(0.07, 0.56, -0.022, 0.115, 0.88, 0.022, pink);
+      q(0.07, 0.86, -0.038, 0.17, 0.94, 0.038, pink); q(0.17, 0.85, -0.022, 0.21, 0.9, 0.022, white); q(0.21, 0.83, -0.02, 0.24, 0.88, 0.02, black); q(0.12, 0.9, -0.042, 0.14, 0.92, 0.042, black);
+    } else if (room === 11) {                   // a panda sitting down with a stick of bamboo
+      const s = 1.55, q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0 * s, HB + y0 * s, z0 * s, x1 * s, HB + y1 * s, z1 * s, col, m || 0, T);
+      q(-0.12, 0.02, -0.13, 0.12, 0.32, 0.13, white); q(-0.125, 0.22, -0.135, 0.125, 0.3, 0.135, black); q(-0.02, 0.1, -0.17, 0.1, 0.28, -0.13, black); q(-0.02, 0.1, 0.13, 0.1, 0.28, 0.17, black);
+      q(0.02, 0, -0.14, 0.22, 0.09, -0.05, black); q(0.02, 0, 0.05, 0.22, 0.09, 0.14, black); q(-0.1, 0.32, -0.115, 0.11, 0.51, 0.115, white);
+      q(-0.04, 0.51, -0.125, 0.03, 0.57, -0.07, black); q(-0.04, 0.51, 0.07, 0.03, 0.57, 0.125, black); q(0.11, 0.39, -0.085, 0.116, 0.46, -0.03, black); q(0.11, 0.39, 0.03, 0.116, 0.46, 0.085, black);
+      q(0.11, 0.35, -0.018, 0.125, 0.385, 0.018, black); q(0.1, 0.08, -0.16, 0.125, 0.5, -0.135, C('#6fae4a')); q(0.125, 0.4, -0.16, 0.2, 0.43, -0.135, leaf);
+    } else if (room === 13) {                   // an owl on a tree stump
+      tb(-0.14, HB, -0.14, 0.14, 0.55, 0.14, C('#6b4a2b')); tb(-0.12, 0.55, -0.12, 0.12, 0.57, 0.12, C('#c9a877')); owl(T, 0.57, 0);
+    } else {                                    // a monkey sitting down; some of them hold a banana
+      const fur = C('#8a5a2b'), tan = C('#e0b98a'), s = 1.4, q = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0 * s, HB + y0 * s, z0 * s, x1 * s, HB + y1 * s, z1 * s, col, m || 0, T);
+      q(-0.09, 0.02, -0.1, 0.09, 0.3, 0.1, fur); q(0.09, 0.05, -0.07, 0.1, 0.26, 0.07, tan); q(-0.08, 0.3, -0.09, 0.1, 0.46, 0.09, fur); q(0.1, 0.32, -0.065, 0.112, 0.43, 0.065, tan);
+      q(0.112, 0.39, -0.045, 0.118, 0.415, -0.02, black); q(0.112, 0.39, 0.02, 0.118, 0.415, 0.045, black); q(0.112, 0.34, -0.025, 0.118, 0.35, 0.025, black);
+      q(-0.02, 0.35, -0.125, 0.03, 0.42, -0.09, tan); q(-0.02, 0.35, 0.09, 0.03, 0.42, 0.125, tan);
+      q(-0.03, 0.1, -0.14, 0.03, 0.28, -0.1, fur); q(-0.03, 0.1, 0.1, 0.03, 0.28, 0.14, fur); q(0.0, 0, -0.1, 0.17, 0.06, -0.04, fur); q(0.0, 0, 0.04, 0.17, 0.06, 0.1, fur);
+      q(-0.15, 0.02, -0.02, -0.09, 0.06, 0.02, fur); q(-0.17, 0.02, -0.02, -0.13, 0.26, 0.02, fur);
+      if (k % 2) { q(0.03, 0.2, -0.15, 0.13, 0.24, -0.11, yel); q(0.11, 0.24, -0.15, 0.15, 0.3, -0.11, yel); }
+    }
+  }
+}
+
 function robotFurniture(B, G, c, r, t) {
   const wall = (dc, dr) => same(G, c + dc, r + dr, '#');
   const o = wall(0, -1) ? 0 : wall(0, 1) ? 1 : wall(-1, 0) ? 2 : wall(1, 0) ? 3 : 0;
@@ -2660,6 +2953,12 @@ function furniture(B, G, c, r, t) {
       B.box(c + 0.06, 0.1, r + 0.06, c + 0.94, 0.16, r + 0.94, C(steel ? '#8d95a3' : '#8f6238'));
       for (const px of [0.1, 0.45, 0.8]) B.box(c + px, 0, r + 0.08, c + px + 0.1, 0.1, r + 0.92, C(steel ? '#59606e' : '#5a3a1f'));
     }
+    return;
+  }
+  if (level === 16 && '([]{}/|)<>-z'.includes(t)) { zooFurniture(B, G, c, r, t); return; }
+  if (level === 16 && LOOT_TILES.includes(t)) { // the zoo: every treasure sits on a log with a green cloth on top
+    B.box(c + 0.3, 0, r + 0.3, c + 0.7, 0.72, r + 0.7, C('#7a5a36')); B.box(c + 0.28, 0, r + 0.28, c + 0.72, 0.08, r + 0.72, C('#5b4228')); B.box(c + 0.28, 0.4, r + 0.28, c + 0.72, 0.46, r + 0.72, C('#5b4228'));
+    B.box(c + 0.24, 0.72, r + 0.24, c + 0.76, 0.78, r + 0.76, C('#c9a877')); B.box(c + 0.27, 0.78, r + 0.27, c + 0.73, 0.8, r + 0.73, C('#2f6b3a'));
     return;
   }
   if (level === 15 && t === '-') { airFurniture(B, G, c, r, t); return; }
@@ -3339,20 +3638,20 @@ function wallWindow(B, plane, at, dir, a0, a1, y0, y1, glass) {
 }
 
 function buildInterior(area) {
-  const B = new Batch(40000), G = area.grid, f1 = area.id === 'f1', mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, space = level === 8, choc = level === 9, sea = level === 10, pirate = level === 11, robot = level === 12, apt = level === 13, air = level === 14, mall = level === 15, wallMat = robot ? 13 : pirate ? 7 : space || sea ? 11 : castle || pyr ? 8 : 3;
-  const wallCol = C(mall ? (f1 ? '#e6d9bf' : '#d6e0cf') : air ? (f1 ? '#cfd6e0' : '#c6d3e4') : apt ? (f1 ? '#dccfb0' : '#bfd0c6') : robot ? (f1 ? '#9aa3b0' : '#a7a5b3') : pirate ? (f1 ? '#8a6238' : '#96683c') : sea ? (f1 ? '#7fb3b5' : '#86a8c4') : choc ? (f1 ? '#ecd9b4' : '#d9b48a') : space ? (f1 ? '#b9c3d1' : '#a9b6c9') : candy ? (f1 ? '#f4b8d2' : '#b4e2d0') : pyr ? (f1 ? '#c2a268' : '#b08e58') : castle ? (f1 ? '#8f8c86' : '#857f8e') : toy ? (f1 ? '#ecd27a' : '#8fc3e6') : jew ? (f1 ? '#d9c8d0' : '#a99bb5') : bank ? (f1 ? '#c2c8cc' : '#8e98a6') : mus ? (f1 ? '#c9c2b0' : '#aaa0ba') : f1 ? '#b3a184' : '#8fa5a8');
+  const B = new Batch(40000), G = area.grid, f1 = area.id === 'f1', mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, space = level === 8, choc = level === 9, sea = level === 10, pirate = level === 11, robot = level === 12, apt = level === 13, air = level === 14, mall = level === 15, zoo = level === 16, wallMat = robot ? 13 : pirate ? 7 : space || sea ? 11 : castle || pyr ? 8 : 3;
+  const wallCol = C(zoo ? (f1 ? '#cfdcae' : '#dccfa6') : mall ? (f1 ? '#e6d9bf' : '#d6e0cf') : air ? (f1 ? '#cfd6e0' : '#c6d3e4') : apt ? (f1 ? '#dccfb0' : '#bfd0c6') : robot ? (f1 ? '#9aa3b0' : '#a7a5b3') : pirate ? (f1 ? '#8a6238' : '#96683c') : sea ? (f1 ? '#7fb3b5' : '#86a8c4') : choc ? (f1 ? '#ecd9b4' : '#d9b48a') : space ? (f1 ? '#b9c3d1' : '#a9b6c9') : candy ? (f1 ? '#f4b8d2' : '#b4e2d0') : pyr ? (f1 ? '#c2a268' : '#b08e58') : castle ? (f1 ? '#8f8c86' : '#857f8e') : toy ? (f1 ? '#ecd27a' : '#8fc3e6') : jew ? (f1 ? '#d9c8d0' : '#a99bb5') : bank ? (f1 ? '#c2c8cc' : '#8e98a6') : mus ? (f1 ? '#c9c2b0' : '#aaa0ba') : f1 ? '#b3a184' : '#8fa5a8');
   // floors
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = G[r][c];
     if (t === '#' || t === 'V') continue;
-    const tiled = mall ? (r > mr(8) && r < mr(11)) : air ? true : apt ? (r > mr(8) && r < mr(11)) : pirate ? false : sea || robot ? true : choc ? (f1 || (COLMAP[c] >= 13 && COLMAP[c] <= 21 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7)) : mus || bank || toy || castle || pyr || candy || space || (jew ? f1 : f1 ? (COLMAP[c] >= 1 && COLMAP[c] <= 8 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7) : (COLMAP[c] >= 10 && COLMAP[c] <= 19 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7));
-    const col = t === 'E' ? C('#77736b') : tiled ? C(mall ? (f1 ? '#cdbb9c' : '#d2c9b6') : air ? (f1 ? '#c2c8d2' : '#d6dbe4') : robot ? (f1 ? '#6c727c' : '#9197a3') : sea ? (f1 ? '#4f7c88' : '#c4e2e0') : choc ? (f1 ? '#dcc098' : '#e6d6bc') : space ? (f1 ? '#7c8798' : '#727e94') : candy ? (f1 ? '#fbeaf1' : '#e8f6ef') : pyr ? (f1 ? '#cdb783' : '#bca36f') : castle ? (f1 ? '#a8a297' : '#9d97a6') : toy ? (f1 ? '#efe6d2' : '#d6e6ee') : jew ? '#e6dcd6' : bank ? (f1 ? '#dcded8' : '#aeb6c1') : mus ? (f1 ? '#d6d2c8' : '#cdd2dc') : f1 ? '#d2ccbc' : '#b9d6dc') : C(pirate ? (f1 ? '#a37a48' : '#b38a56') : '#8f6338');
+    const tiled = mall || zoo ? (r > mr(8) && r < mr(11)) : air ? true : apt ? (r > mr(8) && r < mr(11)) : pirate ? false : sea || robot ? true : choc ? (f1 || (COLMAP[c] >= 13 && COLMAP[c] <= 21 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7)) : mus || bank || toy || castle || pyr || candy || space || (jew ? f1 : f1 ? (COLMAP[c] >= 1 && COLMAP[c] <= 8 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7) : (COLMAP[c] >= 10 && COLMAP[c] <= 19 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7));
+    const col = t === 'E' ? C('#77736b') : tiled ? C(zoo ? (f1 ? '#cbbd98' : '#c4b48f') : mall ? (f1 ? '#cdbb9c' : '#d2c9b6') : air ? (f1 ? '#c2c8d2' : '#d6dbe4') : robot ? (f1 ? '#6c727c' : '#9197a3') : sea ? (f1 ? '#4f7c88' : '#c4e2e0') : choc ? (f1 ? '#dcc098' : '#e6d6bc') : space ? (f1 ? '#7c8798' : '#727e94') : candy ? (f1 ? '#fbeaf1' : '#e8f6ef') : pyr ? (f1 ? '#cdb783' : '#bca36f') : castle ? (f1 ? '#a8a297' : '#9d97a6') : toy ? (f1 ? '#efe6d2' : '#d6e6ee') : jew ? '#e6dcd6' : bank ? (f1 ? '#dcded8' : '#aeb6c1') : mus ? (f1 ? '#d6d2c8' : '#cdd2dc') : f1 ? '#d2ccbc' : '#b9d6dc') : C(pirate ? (f1 ? '#a37a48' : '#b38a56') : '#8f6338');
     B.quad([c, 0, r], [c + 1, 0, r], [c + 1, 0, r + 1], [c, 0, r + 1], col, t === 'E' ? 5 : tiled ? (space || ((sea || robot) && f1) ? 12 : pyr ? 5 : 2) : 1);
   }
   // ceiling
   B.quad([0, WALL_H, 0], [COLS, WALL_H, 0], [COLS, WALL_H, ROWS], [0, WALL_H, ROWS], C(robot ? '#33363d' : pirate ? '#4a321c' : sea ? '#2c4450' : space ? '#3f4654' : '#57525f'), 0);
   // rugs
-  const rugs = mall ? (f1 ? [[14.1, 12.3, 1.8, 6.6, '#7a2c35', '#c9a24c']] : []) : air ? (f1                        // the airport: a blue walkway with yellow edges
+  const rugs = zoo ? (f1 ? [[14.1, 12.3, 1.8, 6.6, '#2f6b3a', '#c9a24c']] : []) : mall ? (f1 ? [[14.1, 12.3, 1.8, 6.6, '#7a2c35', '#c9a24c']] : []) : air ? (f1                        // the airport: a blue walkway with yellow edges
     ? [[1.5, 9.25, 27, 1.5, '#1f3f6b', '#ffd84a'], [14.1, 12.3, 1.8, 6.6, '#1f3f6b', '#ffd84a']]
     : [[1.5, 9.25, 27, 1.5, '#1f3f6b', '#ffd84a'], [14.1, 12.3, 1.8, 1.4, '#7a1f2b', '#ffd84a']])
     : apt ? (f1                        // the apartments: a long hall runner, and a doormat inside every front door
@@ -3407,10 +3706,10 @@ function buildInterior(area) {
     B.box(c, 0, r, c + w, 0.012, r + h, C(edge));
     B.box(c + 0.14, 0.012, r + 0.14, c + w - 0.14, 0.02, r + h - 0.14, C(col));
   }
-  if (mall) {                                   // the mall: a strip of lawn (a red carpet upstairs) down the middle of the wide walk
+  if (mall || zoo) {                            // the mall and the zoo: a strip of lawn down the middle of the wide walk (upstairs a red carpet in the mall, a wooden boardwalk in the zoo)
     const z0 = mr(9) + 1.7, z1 = mr(10) - 0.7;
-    B.box(1.5, 0, z0, COLS - 1.5, 0.014, z1, C(f1 ? '#d8cfae' : '#c9a24c'));
-    B.box(1.64, 0.014, z0 + 0.14, COLS - 1.64, 0.022, z1 - 0.14, C(f1 ? '#3f7a45' : '#7a2c35'));
+    B.box(1.5, 0, z0, COLS - 1.5, 0.014, z1, C(f1 ? '#d8cfae' : zoo ? '#5b4228' : '#c9a24c'));
+    B.box(1.64, 0.014, z0 + 0.14, COLS - 1.64, 0.022, z1 - 0.14, C(f1 ? '#3f7a45' : zoo ? '#8a6b49' : '#7a2c35'));
   }
   // the jewelry store has chandeliers
   if (jew) for (const [x, z] of (f1 ? [[15, 15.5], [14.5, 4.5], [4, 4], [26, 15]] : [[15.5, 15.5], [6, 4], [17.5, 4.5]]).map(([x, z]) => [mx(x), my(z)])) {
@@ -3456,7 +3755,7 @@ function buildInterior(area) {
     furniture(B, G, c, r, t);
   }
   // moonlit windows on the outer walls
-  const wins = (mall ? (f1
+  const wins = (mall || zoo ? (f1
     ? [[3, 0], [9, 0], [15, 0], [21, 0], [0, 4], [0, 15], [29, 14], [29, 16], [3, 19], [9, 19], [11, 19], [21, 19], [27, 19]]
     : [[3, 0], [9, 0], [15, 0], [21, 0], [0, 4], [0, 15], [29, 14], [29, 16], [3, 19], [9, 19], [15, 19], [21, 19], [27, 19]])
     : air ? (f1
@@ -3675,7 +3974,7 @@ const MOON_DIR = (() => { const v = [-0.45, 0.62, 0.64], l = Math.hypot(...v); r
 const SIGN_FONT = {
   B: ['XXX.', 'X..X', 'XXX.', 'X..X', 'XXX.'], A: ['.XX.', 'X..X', 'XXXX', 'X..X', 'X..X'],
   N: ['X..X', 'XX.X', 'X.XX', 'X..X', 'X..X'], K: ['X..X', 'X.X.', 'XX..', 'X.X.', 'X..X'],
-  G: ['.XXX', 'X...', 'X.XX', 'X..X', '.XXX'], E: ['XXXX', 'X...', 'XXX.', 'X...', 'XXXX'],
+  G: ['.XXX', 'X...', 'X.XX', 'X..X', '.XXX'], Z: ['XXXX', '...X', '.XX.', 'X...', 'XXXX'], E: ['XXXX', 'X...', 'XXX.', 'X...', 'XXXX'],
   M: ['X..X', 'XXXX', 'XXXX', 'X..X', 'X..X'], S: ['.XXX', 'X...', '.XX.', '...X', 'XXX.'],
   T: ['XXXX', '.XX.', '.XX.', '.XX.', '.XX.'], O: ['.XX.', 'X..X', 'X..X', 'X..X', '.XX.'], Y: ['X..X', 'X..X', '.XX.', '.XX.', '.XX.'],
   I: ['.XX.', '.XX.', '.XX.', '.XX.', '.XX.'], L: ['X...', 'X...', 'X...', 'X...', 'XXXX'],
@@ -3776,7 +4075,7 @@ function buildOutside() {
     for (let i = 0; i < 6; i++) B.box(-4.2 + i * 0.34, 0, 9.7, -3.86 + i * 0.34, 1.9 - i * 0.34, 10.5, C('#c9d2de'));
     { const T = TF(52, 26, -38, 2.6), q = 0.45; B.box(-8 * q, 1.6 * q, -1 * q, 8 * q, 3.6 * q, 1 * q, white, 0, T); B.box(-2.4 * q, 1.7 * q, -10 * q, 1 * q, 2 * q, 10 * q, C('#d5dae4'), 0, T); B.box(-10.6 * q, 3.4 * q, -0.14 * q, -8.4 * q, 6.4 * q, 0.14 * q, navy, 0, T); B.box(-10.6 * q, 3 * q, -3.2 * q, -9.2 * q, 3.2 * q, 3.2 * q, C('#d5dae4'), 0, T); B.box(-0.2, 1.3, -0.1, 0.0, 1.5, 0.1, C('#ff4a40'), 9, T); B.box(-0.4, 0.8, -4.6, -0.2, 0.95, -4.4, C('#fff3b0'), 9, T); B.box(-0.4, 0.8, 4.4, -0.2, 0.95, 4.6, C('#fff3b0'), 9, T); }
   } else B.quad([-60, 0, -60], [90, 0, -60], [90, 0, 80], [-60, 0, 80], C(level === 10 ? '#8f9c7c' : level === 6 ? '#b39a62' : '#2c5c3a'), 4);
-  B.quad([14, 0.012, 12], [16, 0.012, 12], [16, 0.012, 19.4], [14, 0.012, 19.4], C(level === 15 ? '#cdbb9c' : level === 14 ? '#33373f' : level === 12 ? '#2a2d33' : level === 11 ? '#b89468' : level === 8 ? '#2a3140' : level === 10 ? '#3f5f6c' : '#8f8b82'), level === 11 ? 1 : level === 8 || level === 10 || level === 12 ? 12 : 5);
+  B.quad([14, 0.012, 12], [16, 0.012, 12], [16, 0.012, 19.4], [14, 0.012, 19.4], C(level === 16 ? '#c9b07a' : level === 15 ? '#cdbb9c' : level === 14 ? '#33373f' : level === 12 ? '#2a2d33' : level === 11 ? '#b89468' : level === 8 ? '#2a3140' : level === 10 ? '#3f5f6c' : '#8f8b82'), level === 11 ? 1 : level === 8 || level === 10 || level === 12 ? 12 : 5);
   // fence
   for (let r = 0; r < BASE_R; r++) for (let c = 0; c < BASE_C; c++) {
     if (G[r][c] !== 'F') continue;
@@ -3964,15 +4263,56 @@ function buildOutside() {
   }
   // ---- the house: two storeys with a hole for the front door
   const x0 = HOUSE.c0, x1 = HOUSE.c1 + 1, z0 = HOUSE.r0, z1 = HOUSE.r1 + 1, top = 5.2, ridge = 7.7, zm = (z0 + z1) / 2;
-  const mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, space = level === 8, choc = level === 9, sea = level === 10, pirate = level === 11, robot = level === 12, apt = level === 13, air = level === 14, mall = level === 15, wm = mall ? 5 : air ? 11 : apt ? 8 : robot ? 13 : pirate ? 7 : space || sea ? 11 : castle || pyr || choc ? 8 : mus || bank || jew ? 5 : 7;
-  const siding = C(mall ? '#e3d3b4' : air ? '#b9c4d2' : apt ? '#9c5a44' : robot ? '#7f8794' : pirate ? '#6b4526' : sea ? '#6fa0ad' : choc ? '#96533a' : space ? '#c9d2de' : candy ? '#f2a3c4' : pyr ? '#c9a86a' : castle ? '#8d8f96' : toy ? '#e3b84a' : jew ? '#b79aa8' : bank ? '#8c96a3' : mus ? '#b9b3a4' : '#8b8474'), trim = C('#d7cfba');
+  const mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, space = level === 8, choc = level === 9, sea = level === 10, pirate = level === 11, robot = level === 12, apt = level === 13, air = level === 14, mall = level === 15, zoo = level === 16, wm = zoo ? 7 : mall ? 5 : air ? 11 : apt ? 8 : robot ? 13 : pirate ? 7 : space || sea ? 11 : castle || pyr || choc ? 8 : mus || bank || jew ? 5 : 7;
+  const siding = C(zoo ? '#a67c4e' : mall ? '#e3d3b4' : air ? '#b9c4d2' : apt ? '#9c5a44' : robot ? '#7f8794' : pirate ? '#6b4526' : sea ? '#6fa0ad' : choc ? '#96533a' : space ? '#c9d2de' : candy ? '#f2a3c4' : pyr ? '#c9a86a' : castle ? '#8d8f96' : toy ? '#e3b84a' : jew ? '#b79aa8' : bank ? '#8c96a3' : mus ? '#b9b3a4' : '#8b8474'), trim = C('#d7cfba');
   B.box(x0, 0, z0, 14, top, z1, siding, wm);
   B.box(16, 0, z0, x1, top, z1, siding, wm);
   B.box(14, 2.2, z0, 16, top, z1, siding, wm);
   B.box(14, 0, 11.0, 16, 2.2, 11.03, C('#120c08'));                 // dark hallway behind the doors
   B.quad([14, 0.011, 11], [16, 0.011, 11], [16, 0.011, 12], [14, 0.011, 12], C('#8f6338'), 1);
   B.box(x0 - 0.02, 2.55, z0 - 0.02, x1 + 0.02, 2.7, z1 + 0.02, C(robot ? '#ff7a1a' : pirate ? '#d9a938' : sea ? '#22404f' : choc ? '#f4e6d2' : space ? '#3a4252' : pyr ? '#a88a52' : '#6d6759'));   // band between the floors
-  if (mall) {
+  if (zoo) {
+    // a wooden zoo lodge with a straw roof, a big log gateway with the ZOO sign, a giraffe looking over the roof, bunting and balloons, golden animal statues beside the path and a striped safari jeep
+    const straw = C('#c9a84e'), straw2 = C('#b08f3c'), log = C('#6b4a2b'), dlog = C('#4a3320'), lit = C('#ffe9a8'), gold = C('#f2c94c'), grn = C('#1f4a2c'), stone = C('#9a9a94');
+    const FL = ['#ff7eb6', '#ffd84a', '#e8334a', '#5ec8ff', '#8dffa0', '#ff9a3c'];
+    B.box(x0 - 0.45, top, z0 - 0.45, x1 + 0.45, top + 0.3, z1 + 0.45, straw); B.box(x0 - 0.1, top + 0.3, z0 - 0.1, x1 + 0.1, top + 0.55, z1 + 0.1, straw2); B.box(x0 + 1.2, top + 0.55, z0 + 1.2, x1 - 1.2, top + 0.8, z1 - 1.2, straw);
+    for (let i = 0; i < 37; i++) B.box(x0 - 0.42 + i * 0.5, top - 0.14 - (i % 2) * 0.08, z1 + 0.36, x0 - 0.12 + i * 0.5, top, z1 + 0.45, i % 2 ? straw2 : straw);          // the straw hanging over the front edge
+    for (const px of [12.2, 17.1]) {            // the gate posts: two fat logs with gold bands, and three balloons tied to each
+      B.box(px, 0, z1, px + 0.7, top + 1.5, z1 + 0.5, log); B.box(px - 0.05, 0, z1 - 0.02, px + 0.75, 0.3, z1 + 0.55, dlog); B.box(px - 0.03, 2.4, z1 - 0.01, px + 0.73, 2.56, z1 + 0.53, gold); B.box(px - 0.03, top + 1.2, z1 - 0.01, px + 0.73, top + 1.34, z1 + 0.53, gold);
+      for (let i = 0; i < 3; i++) { const bx = px + 0.1 + i * 0.22, by = top + 2.1 + (i % 2) * 0.4, bz = z1 + 0.2 + i * 0.08; B.box(bx + 0.09, top + 1.5, bz + 0.09, bx + 0.11, by, bz + 0.11, C('#d5dae4')); B.box(bx, by, bz, bx + 0.2, by + 0.26, bz + 0.2, C(FL[(i + (px > 15 ? 3 : 0)) % 6]), 9); }
+    }
+    B.box(11.9, top + 0.8, z1 + 0.05, 18.1, top + 1.2, z1 + 0.45, log); B.box(11.8, top + 0.78, z1 + 0.03, 12.1, top + 1.22, z1 + 0.47, dlog); B.box(17.9, top + 0.78, z1 + 0.03, 18.2, top + 1.22, z1 + 0.47, dlog);      // the beam across the top
+    B.box(12.9, 3.0, z1, 17.1, 4.25, z1 + 0.12, grn);                                                                    // the sign over the doors
+    B.box(12.84, 2.94, z1, 17.16, 3.0, z1 + 0.16, gold); B.box(12.84, 4.25, z1, 17.16, 4.31, z1 + 0.16, gold);
+    signText(B, 'ZOO', 15, 4.03, z1 + 0.12, C('#ffe27a'));
+    for (const [px, pz] of [[13.3, 3.2], [13.55, 3.42], [16.45, 3.2], [16.7, 3.42]]) { B.box(px, pz, z1 + 0.12, px + 0.14, pz + 0.12, z1 + 0.14, lit, 9); for (let i = 0; i < 3; i++) B.box(px - 0.03 + i * 0.07, pz + 0.14, z1 + 0.12, px + 0.02 + i * 0.07, pz + 0.19, z1 + 0.14, lit, 9); }   // little paw prints on the sign
+    for (let i = 0; i < 24; i++) { const fx = x0 + 0.3 + i * 0.75; if (fx > 11.6 && fx < 18.2) continue; B.box(fx, top - 0.5, z1 + 0.02, fx + 0.3, top - 0.2, z1 + 0.05, C(FL[i % 6])); B.box(fx - 0.45, top - 0.2, z1 + 0.02, fx + 0.75, top - 0.17, z1 + 0.04, C('#efe9dc')); }   // bunting under the roof
+    {                                           // the giraffe looking over the roof
+      const TG = TF(20.6, top + 0.55, z1 - 1.4, Math.PI / 2), yl = C('#e8b84a'), sp = C('#8a4b1c');
+      B.box(-0.22, 0, -0.22, 0.22, 2.3, 0.22, yl, 0, TG);
+      for (let i = 0; i < 6; i++) { B.box(-0.1 + (i % 2) * 0.12, 0.2 + i * 0.34, -0.225, 0.08 + (i % 2) * 0.12, 0.4 + i * 0.34, 0.225, sp, 0, TG); B.box(-0.225, 0.3 + i * 0.34, -0.12 + (i % 2) * 0.1, 0.225, 0.46 + i * 0.34, 0.04 + (i % 2) * 0.1, sp, 0, TG); }
+      B.box(-0.2, 2.1, -0.22, 0.75, 2.55, 0.22, yl, 0, TG); B.box(0.75, 2.1, -0.16, 0.98, 2.36, 0.16, C('#d9c39a'), 0, TG);
+      B.box(0.4, 2.36, -0.225, 0.5, 2.46, -0.2, C('#111318'), 0, TG); B.box(0.4, 2.36, 0.2, 0.5, 2.46, 0.225, C('#111318'), 0, TG);
+      B.box(0.0, 2.55, -0.16, 0.08, 2.8, -0.08, sp, 0, TG); B.box(0.0, 2.55, 0.08, 0.08, 2.8, 0.16, sp, 0, TG); B.box(-0.1, 2.45, -0.36, 0.06, 2.6, -0.22, yl, 0, TG); B.box(-0.1, 2.45, 0.22, 0.06, 2.6, 0.36, yl, 0, TG);
+    }
+    // golden statues on stone blocks beside the path: a lion and an elephant
+    for (const gx of [11.5, 18.5]) {
+      B.box(gx - 0.4, 0, 14.1, gx + 0.4, 0.8, 14.9, stone, 8); B.box(gx - 0.46, 0.8, 14.04, gx + 0.46, 0.9, 14.96, C('#7a7a76')); B.box(gx - 0.3, 0.3, 14.9, gx + 0.3, 0.56, 14.92, gold, 9);
+      const TS = TF(gx, 0, 14.5, Math.PI / 2);
+      if (gx < 15) { const m = zooBeast(B, TS, 0.9, 1.25, { len: 0.6, wid: 0.22, leg: 0.22, tall: 0.2, col: gold, neck: 0.07, neckW: 0.08, headL: 0.17, headH: 0.19, headW: 0.2, snout: 0.06, ears: 0.045, tail: 0.24 }); m.q(m.L - 0.2, m.top - 0.16, -0.16, m.L - 0.02, m.hy + m.hh + 0.07, 0.16, C('#d9a938')); }
+      else zooElephant(B, TS, 0.9, 1.15, gold, C('#fff3c4'));
+    }
+    // the safari jeep: white with black zebra stripes, an open top and a spare wheel on the back
+    const tyre = C('#111318'), paint = C('#f4f1ea'), blk = C('#16181d');
+    B.box(4.15, 0.34, 15.3, 7.85, 1.0, 16.7, paint); B.box(4.15, 1.0, 15.3, 6.3, 1.16, 15.36, paint); B.box(4.15, 1.0, 16.64, 6.3, 1.16, 16.7, paint); B.box(4.15, 1.0, 15.3, 4.21, 1.16, 16.7, paint);
+    for (let i = 0; i < 7; i++) { B.box(4.4 + i * 0.5, 0.36, 15.29, 4.58 + i * 0.5, 0.98 - (i % 2) * 0.2, 15.3, blk); B.box(4.4 + i * 0.5, 0.36, 16.7, 4.58 + i * 0.5, 0.98 - (i % 2) * 0.2, 16.71, blk); }
+    B.box(6.3, 1.0, 15.36, 6.36, 1.6, 16.64, C('#27364f')); B.box(6.28, 1.6, 15.34, 6.4, 1.66, 16.66, blk); B.box(4.3, 1.0, 15.4, 4.36, 1.9, 15.46, blk); B.box(4.3, 1.0, 16.54, 4.36, 1.9, 16.6, blk); B.box(4.28, 1.86, 15.4, 6.36, 1.92, 15.46, blk); B.box(4.28, 1.86, 16.54, 6.36, 1.92, 16.6, blk); B.box(6.3, 1.6, 15.4, 6.36, 1.9, 15.46, blk); B.box(6.3, 1.6, 16.54, 6.36, 1.9, 16.6, blk);
+    B.box(4.7, 1.0, 15.5, 5.2, 1.3, 16.5, C('#8a5a2b')); B.box(5.5, 1.0, 15.5, 6.0, 1.3, 16.5, C('#8a5a2b'));                                              // the seats
+    for (const wx of [4.6, 6.8]) for (const wz of [15.22, 16.64]) B.box(wx, 0, wz, wx + 0.7, 0.7, wz + 0.14, tyre);
+    B.box(3.98, 0.5, 15.65, 4.15, 1.2, 16.35, tyre); B.box(3.96, 0.74, 15.89, 3.98, 0.96, 16.11, C('#c9cdd6'));
+    for (const hz of [15.42, 16.3]) B.box(7.85, 0.62, hz, 7.88, 0.84, hz + 0.28, C('#fff3b0'), 9);
+    B.box(7.85, 0.36, 15.3, 7.95, 0.5, 16.7, C('#5b606c'));
+  } else if (mall) {
     // a cream garden mall: red clay tiles round the roof, a tall stepped gateway over the doors with the MALL sign, striped awnings and flower boxes at the shop windows, palm trees in big pots, flower beds along the path and a parked car
     const clay = C('#b5532f'), clay2 = C('#9c4526'), cap = C('#f1e6cf'), iron = C('#2a2d33'), lit = C('#ffe9a8'), leaf = C('#2f8f4a'), dleaf = C('#1f6a35');
     const FL = ['#ff7eb6', '#ffd84a', '#e8334a', '#c77dff', '#ffffff', '#ff9a3c'];
@@ -4625,8 +4965,8 @@ function buildOutside() {
   const dark = C('#141c30'), green = C('#2c5a34');
   const xs = pyr ? [] : [7.4, 10.8, 17.8, 21.2];        // a pyramid has no windows
   xs.forEach((x, i) => {
-    if (!((sea || pirate || apt || air || mall) && (i === 1 || i === 2))) wallWindow(B, 'z', z1, 1, x, x + 1.4, 3.45, 4.55, mall ? C('#ffdf9a') : air ? C('#9fd8ff') : apt ? (i % 2 ? C('#ffdf9a') : dark) : robot ? C('#9fe8ff') : pirate ? C('#ffdf9a') : i === 1 && !castle && !space ? green : dark);      // the SEA BASE sign is too wide for the middle two
-    wallWindow(B, 'z', z1, 1, x, x + 1.4, 0.9, 2.0, mall ? C('#fff0c4') : air ? C('#ffdf9a') : apt ? (i % 2 ? dark : C('#ffdf9a')) : robot ? C('#ffdf9a') : pirate ? C('#0c0806') : sea ? C('#8ff0e6') : space ? C('#9fe8ff') : jew || toy || candy || choc ? C('#ffdf9a') : dark);       // the shop windows are lit
+    if (!((sea || pirate || apt || air || mall) && (i === 1 || i === 2))) wallWindow(B, 'z', z1, 1, x, x + 1.4, 3.45, 4.55, mall || zoo ? C('#ffdf9a') : air ? C('#9fd8ff') : apt ? (i % 2 ? C('#ffdf9a') : dark) : robot ? C('#9fe8ff') : pirate ? C('#ffdf9a') : i === 1 && !castle && !space ? green : dark);      // the SEA BASE sign is too wide for the middle two
+    wallWindow(B, 'z', z1, 1, x, x + 1.4, 0.9, 2.0, mall || zoo ? C('#fff0c4') : air ? C('#ffdf9a') : apt ? (i % 2 ? dark : C('#ffdf9a')) : robot ? C('#ffdf9a') : pirate ? C('#0c0806') : sea ? C('#8ff0e6') : space ? C('#9fe8ff') : jew || toy || candy || choc ? C('#ffdf9a') : dark);       // the shop windows are lit
     wallWindow(B, 'z', z0, -1, x, x + 1.4, 3.45, 4.55, dark);
     wallWindow(B, 'z', z0, -1, x, x + 1.4, 0.9, 2.0, dark);
   });
@@ -6193,6 +6533,64 @@ function addLoot(L) {
         dyn.box(-0.11, y0 + lift + 0.08, -0.012, 0.11, y0 + lift + 0.088, 0.012, sil, 0, TP);
         b(px - 0.012, lift - 0.02, pz - 0.012, px + 0.012, lift + 0.02, pz + 0.012, sz < 0 ? red : green, 9);
       }
+    }
+  } else if (L.id >= 187 && L.id <= 198) {      // the zoo's treasures, each turning slowly on its log
+    const y0 = 0.8, a = time * (0.5 + (L.id % 3) * 0.12) + L.c, T = TF(x, 0, z, a);
+    const gold = C('#f2c94c'), dgold = C('#d9a938'), dark = C('#2a2d33'), black = C('#111318'), white = C('#ffffff'), sil = C('#d5dae4'), sil2 = C('#8d95a3'), red = C('#e8334a'), cyan = C('#5ef0ff'), green = C('#5dff8a'), brown = C('#8a5a2b'), khaki = C('#c9b07a');
+    const b = (x0, ya, z0, x1, yb, z1, col, m) => dyn.box(x0, y0 + ya, z0, x1, y0 + yb, z1, col, m || 0, T);
+    if (L.id === 187) {                         // two golden bananas
+      for (const s of [-0.07, 0.02]) {
+        b(-0.16, 0.05, s, -0.06, 0.11, s + 0.055, gold, 9); b(-0.07, 0.01, s, 0.07, 0.07, s + 0.055, gold, 9); b(0.06, 0.05, s, 0.16, 0.11, s + 0.055, gold, 9);
+        b(-0.19, 0.1, s + 0.012, -0.15, 0.15, s + 0.043, dgold); b(0.15, 0.1, s + 0.012, 0.19, 0.17, s + 0.043, brown);
+      }
+    } else if (L.id === 188) {                  // a safari hat
+      b(-0.2, 0, -0.16, 0.2, 0.025, 0.16, khaki); b(-0.12, 0.025, -0.1, 0.12, 0.14, 0.1, khaki); b(-0.125, 0.03, -0.105, 0.125, 0.065, 0.105, brown); b(-0.08, 0.14, -0.07, 0.08, 0.17, 0.07, khaki);
+      b(0.12, 0.07, -0.02, 0.128, 0.11, 0.02, gold, 9);
+    } else if (L.id === 189) {                  // the keeper's ring of keys
+      b(-0.08, 0.16, -0.01, 0.08, 0.19, 0.01, gold, 9); b(-0.08, 0.32, -0.01, 0.08, 0.35, 0.01, gold, 9); b(-0.08, 0.16, -0.01, -0.05, 0.35, 0.01, gold, 9); b(0.05, 0.16, -0.01, 0.08, 0.35, 0.01, gold, 9);
+      for (let i = 0; i < 3; i++) { const kx = -0.06 + i * 0.05; b(kx, 0.01, -0.008, kx + 0.016, 0.17, 0.008, sil); b(kx + 0.016, 0.01, -0.008, kx + 0.04, 0.03, 0.008, sil); b(kx + 0.016, 0.05, -0.008, kx + 0.032, 0.065, 0.008, sil); }
+      b(0.09, 0.2, -0.004, 0.17, 0.3, 0.004, green, 9);
+    } else if (L.id === 190) {                  // a giant speckled egg in a nest
+      b(-0.17, 0, -0.17, 0.17, 0.05, 0.17, brown); b(-0.19, 0.05, -0.19, 0.19, 0.09, -0.13, C('#6b4a2b')); b(-0.19, 0.05, 0.13, 0.19, 0.09, 0.19, C('#6b4a2b')); b(-0.19, 0.05, -0.13, -0.13, 0.09, 0.13, C('#6b4a2b')); b(0.13, 0.05, -0.13, 0.19, 0.09, 0.13, C('#6b4a2b'));
+      const egg = C('#f4ecd6');
+      b(-0.09, 0.05, -0.09, 0.09, 0.2, 0.09, egg); b(-0.07, 0.2, -0.07, 0.07, 0.29, 0.07, egg); b(-0.045, 0.29, -0.045, 0.045, 0.34, 0.045, egg);
+      for (const [sx, sy, sz] of [[0.09, 0.1, -0.03], [0.09, 0.16, 0.04], [-0.095, 0.12, 0.02], [0.07, 0.24, -0.02], [-0.02, 0.14, 0.09], [0.03, 0.09, -0.095]]) b(sx, sy, sz, sx + 0.006, sy + 0.025, sz + 0.03, brown);
+    } else if (L.id === 191) {                  // a panda plush toy
+      b(-0.1, 0.02, -0.08, 0.1, 0.22, 0.08, white); b(-0.09, 0.22, -0.08, 0.09, 0.38, 0.08, white); b(-0.04, 0.24, 0.08, 0.04, 0.3, 0.1, white); b(-0.015, 0.285, 0.1, 0.015, 0.305, 0.11, black);
+      b(-0.07, 0.3, 0.08, -0.03, 0.345, 0.086, black); b(0.03, 0.3, 0.08, 0.07, 0.345, 0.086, black);
+      b(-0.12, 0.36, -0.03, -0.06, 0.43, 0.03, black); b(0.06, 0.36, -0.03, 0.12, 0.43, 0.03, black);
+      b(-0.17, 0.1, -0.04, -0.1, 0.2, 0.06, black); b(0.1, 0.1, -0.04, 0.17, 0.2, 0.06, black); b(-0.12, 0, -0.02, -0.03, 0.07, 0.14, black); b(0.03, 0, -0.02, 0.12, 0.07, 0.14, black);
+      b(-0.07, 0.2, 0.08, 0.07, 0.235, 0.095, green);
+    } else if (L.id === 192) {                  // the ticket money: an open cash box, and a roll of tickets
+      b(-0.17, 0, -0.11, 0.11, 0.1, 0.11, C('#2f6b3a')); b(-0.17, 0.1, -0.12, 0.11, 0.28, -0.1, C('#2f6b3a')); b(-0.14, 0.1, -0.08, -0.03, 0.13, 0.08, green, 9); b(-0.01, 0.1, -0.08, 0.08, 0.12, 0.08, gold, 9);
+      b(-0.05, 0.03, 0.11, 0.0, 0.07, 0.118, gold); b(0.14, 0, -0.05, 0.22, 0.1, 0.05, red); b(0.165, 0.03, -0.052, 0.195, 0.07, 0.052, white); b(0.14, 0.0, 0.05, 0.19, 0.012, 0.16, red);
+    } else if (L.id === 193) {                  // a camera
+      b(-0.14, 0.02, -0.06, 0.14, 0.2, 0.06, dark); b(-0.14, 0.14, -0.062, 0.14, 0.16, 0.062, sil2); b(-0.06, 0.05, 0.06, 0.06, 0.17, 0.14, black); b(-0.04, 0.07, 0.14, 0.04, 0.15, 0.146, cyan, 9);
+      b(-0.05, 0.2, -0.04, 0.05, 0.25, 0.04, sil2); b(0.08, 0.2, -0.02, 0.12, 0.225, 0.02, red, 9); b(0.075, 0.15, 0.06, 0.125, 0.19, 0.066, white, 9);
+    } else if (L.id === 194) {                  // a giant pearl in its open shell
+      const sh = C('#f2b8c6'), sh2 = C('#d98aa0');
+      b(-0.17, 0, -0.13, 0.17, 0.05, 0.13, sh); b(-0.17, 0.05, -0.14, 0.17, 0.27, -0.1, sh);
+      for (let i = 0; i < 5; i++) b(-0.15 + i * 0.07, 0.06, -0.1, -0.13 + i * 0.07, 0.27, -0.094, sh2);
+      b(-0.065, 0.05, -0.05, 0.065, 0.18, 0.08, white, 9); b(-0.045, 0.18, -0.03, 0.045, 0.21, 0.06, white, 9); b(-0.085, 0.08, -0.03, 0.085, 0.15, 0.06, white, 9);
+    } else if (L.id === 195) {                  // a peacock feather in a little holder
+      b(-0.06, 0, -0.06, 0.06, 0.03, 0.06, dark); b(-0.008, 0.03, -0.008, 0.008, 0.3, 0.008, C('#2f8f4a'));
+      b(-0.08, 0.25, -0.008, 0.08, 0.46, 0.008, C('#1f9e7a'), 9); b(-0.05, 0.3, -0.012, 0.05, 0.42, 0.012, C('#2f6fd8'), 9); b(-0.025, 0.335, -0.016, 0.025, 0.385, 0.016, C('#1f3f6b')); b(-0.05, 0.46, -0.006, 0.05, 0.5, 0.006, C('#d9a938'), 9);
+      for (let i = 0; i < 4; i++) { b(-0.11, 0.26 + i * 0.05, -0.004, -0.08, 0.28 + i * 0.05, 0.004, C('#2f8f4a')); b(0.08, 0.26 + i * 0.05, -0.004, 0.11, 0.28 + i * 0.05, 0.004, C('#2f8f4a')); }
+    } else if (L.id === 196) {                  // a golden lion statue
+      b(-0.2, 0, -0.1, 0.24, 0.03, 0.1, dark); b(-0.15, 0.11, -0.055, 0.1, 0.22, 0.055, gold, 9);
+      for (const lx of [-0.15, 0.05]) for (const lz of [-0.055, 0.02]) b(lx, 0.03, lz, lx + 0.045, 0.11, lz + 0.035, gold, 9);
+      b(0.04, 0.12, -0.08, 0.13, 0.33, 0.08, dgold, 9); b(0.09, 0.17, -0.06, 0.21, 0.3, 0.06, gold, 9); b(0.21, 0.18, -0.035, 0.245, 0.24, 0.035, gold, 9);
+      b(0.17, 0.25, -0.063, 0.19, 0.27, 0.063, red, 9); b(-0.19, 0.12, -0.012, -0.15, 0.2, 0.012, gold, 9); b(-0.21, 0.08, -0.02, -0.17, 0.13, 0.02, dgold, 9);
+    } else if (L.id === 197) {                  // a jar of honey with a dipper
+      b(-0.09, 0, -0.09, 0.09, 0.2, 0.09, C('#e8a21e'), 9); b(-0.1, 0.2, -0.1, 0.1, 0.24, 0.1, red); b(-0.1, 0.215, -0.102, 0.1, 0.225, 0.102, white);
+      b(-0.06, 0.06, 0.09, 0.06, 0.15, 0.096, C('#f4ecd6')); b(-0.03, 0.09, 0.096, 0.03, 0.12, 0.1, brown);
+      b(0.02, 0.24, -0.01, 0.04, 0.42, 0.01, brown); b(0.0, 0.42, -0.03, 0.06, 0.5, 0.03, C('#c9a24c')); b(0.01, 0.36, -0.005, 0.03, 0.42, 0.005, C('#ffc93c'), 9);
+    } else {                                    // a crystal penguin, glowing icy blue
+      const ice = C('#9fe8ff'), ice2 = C('#dffaff');
+      b(-0.08, 0.03, -0.07, 0.08, 0.26, 0.07, ice, 9); b(-0.06, 0.05, 0.07, 0.06, 0.22, 0.078, ice2, 9); b(-0.065, 0.26, -0.06, 0.065, 0.37, 0.06, ice, 9); b(-0.02, 0.29, 0.06, 0.02, 0.32, 0.1, ice2, 9);
+      b(-0.11, 0.08, -0.03, -0.08, 0.24, 0.03, ice, 9); b(0.08, 0.08, -0.03, 0.11, 0.24, 0.03, ice, 9); b(-0.07, 0, -0.02, -0.01, 0.03, 0.1, ice2, 9); b(0.01, 0, -0.02, 0.07, 0.03, 0.1, ice2, 9);
+      b(-0.045, 0.32, 0.06, -0.02, 0.345, 0.064, black); b(0.02, 0.32, 0.06, 0.045, 0.345, 0.064, black);
+      const tw = 0.5 + 0.5 * Math.sin(time * 4 + L.r); b(-0.012, 0.42 + tw * 0.04, -0.012, 0.012, 0.444 + tw * 0.04, 0.012, white, 9);
     }
   }
   // floating marker so loot is easy to spot
