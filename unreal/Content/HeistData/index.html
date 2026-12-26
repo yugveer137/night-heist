@@ -170,11 +170,11 @@ function buildOutsideGrid(kind) {      // 0 house, 1 museum, 2 bank, 3 jewelry s
     for (const c of [12, 13, 16, 17]) g[12][c] = 'H';
   }
   if (kind === 7) { g[14][11] = 'O'; g[14][18] = 'O'; }                             // giant lollipops
-  if (kind === 8 || kind === 9 || kind === 10 || kind === 12 || kind === 13 || kind === 14 || kind === 15 || kind === 16 || kind === 17) {                                    // landing beacons and the parked shuttle; bunny statues and the delivery truck; jellyfish lamps and the submarine; robot guards and the delivery truck
+  if (kind === 8 || kind === 9 || kind === 10 || kind === 12 || kind === 13 || kind === 14 || kind === 15 || kind === 16 || kind === 17 || kind === 18) {                                    // landing beacons and the parked shuttle; bunny statues and the delivery truck; jellyfish lamps and the submarine; robot guards and the delivery truck
     g[14][11] = 'O'; g[14][18] = 'O';
     for (let r = 15; r <= 16; r++) for (let c = 4; c <= 7; c++) g[r][c] = 'H';
   }
-  if (kind === 16 || kind === 17) { g[12][12] = 'H'; g[12][17] = 'H'; }                             // the zoo's two fat gate posts
+  if (kind === 16 || kind === 17 || kind === 18) { g[12][12] = 'H'; g[12][17] = 'H'; }                             // the zoo's two fat gate posts
   if (kind === 11) {                                                                // the pirate ship: water all round the hull, big anchors beside the path, and a pile of cargo
     g[14][11] = 'O'; g[14][18] = 'O';
     for (let r = 15; r <= 16; r++) for (let c = 4; c <= 7; c++) g[r][c] = 'H';
@@ -232,7 +232,8 @@ const LOOT_NAMES = { 1: 'CASH JAR', 2: 'LAPTOP', 3: 'JEWELRY', 4: 'SAFE', 5: 'PA
   163: 'SUITCASE OF CASH', 164: 'PASSPORT', 165: 'GOLD PILOT WINGS', 166: "PILOT'S HAT", 167: 'MODEL AIRPLANE', 168: 'PERFUME', 169: 'BINOCULARS', 170: 'DIAMOND NECKLACE', 171: 'GOLD BAR', 172: 'TOWER RADIO', 173: 'FIRST CLASS TICKET', 174: 'GIANT CHOCOLATE BAR',
   175: 'GOLD SNEAKERS', 176: 'GAME CONSOLE', 177: 'DESIGNER HANDBAG', 178: 'NEW PHONE', 179: 'TEDDY BEAR', 180: 'SUNGLASSES', 181: 'PEARL NECKLACE', 182: 'CASH REGISTER', 183: 'SKATEBOARD', 184: 'BOX OF DONUTS', 185: 'DIAMOND TIARA', 186: 'DRONE',
   187: 'GOLDEN BANANA', 188: 'SAFARI HAT', 189: 'ZOO KEYS', 190: 'GIANT EGG', 191: 'PANDA PLUSH', 192: 'TICKET MONEY', 193: 'CAMERA', 194: 'GIANT PEARL', 195: 'PEACOCK FEATHER', 196: 'GOLDEN LION', 197: 'JAR OF HONEY', 198: 'CRYSTAL PENGUIN',
-  199: 'GOLD TROPHY', 200: 'ANTIQUE GLOBE', 201: 'MICROSCOPE', 202: 'LAPTOP', 203: 'GOLDEN APPLE', 204: 'LUNCH MONEY', 205: 'TRUMPET', 206: 'PAINT SET', 207: 'SIGNED BASKETBALL', 208: 'SCHOOL BELL', 209: 'TELESCOPE', 210: 'GOLDEN PENCIL' };
+  199: 'GOLD TROPHY', 200: 'ANTIQUE GLOBE', 201: 'MICROSCOPE', 202: 'LAPTOP', 203: 'GOLDEN APPLE', 204: 'LUNCH MONEY', 205: 'TRUMPET', 206: 'PAINT SET', 207: 'SIGNED BASKETBALL', 208: 'SCHOOL BELL', 209: 'TELESCOPE', 210: 'GOLDEN PENCIL',
+  211: 'GOLD STETHOSCOPE', 212: 'FIRST AID KIT', 213: "DOCTOR'S BAG", 214: 'HEART MONITOR', 215: 'GOLDEN THERMOMETER', 216: 'GIANT PILL BOTTLE', 217: 'GOLD TOOTH', 218: 'GET-WELL TEDDY', 219: 'CRYSTAL HEART', 220: "SURGEON'S WATCH", 221: 'CASH BOX', 222: 'GOLDEN NAME BADGE' };
 
 // ---- level 2: the museum
 const MUSEUM_GROUND = [
@@ -1033,6 +1034,57 @@ const SCHOOL_UPSTAIRS = [
   '##############################',
 ];
 
+// ---- level 19: the hospital. A long hall with a fountain, and seventeen rooms off it: wards, an emergency room, an X-ray room, a pharmacy,
+//  an operating room, a dentist, a scan room and the director's office. A hundred and twelve things to rob.
+//  hospital pieces (on level 19 these letters mean): [ a bed with a drip (or an X-ray table, a pharmacy counter, a cot, waiting seats, a washing machine, the operating table, the dentist's chair...)
+//  ] a medicine cabinet (or X-ray pictures, shelves, a skeleton, a heart monitor)  { tall medicine cupboards  } a folding screen (the fountain out in the hall)  / an eye chart
+//  | a wheelchair  ( the scanner and z the reception desk (four squares each)  ) till  < bench  > flower planter
+const HOSP_GROUND = [
+  '##############################',
+  '#1]/]2#7]/.0#6]]]6#3]/.9##UU##',
+  '#.....#.....#.....#.....##UU##',
+  '#[...[#.[9[.#[[.[[#[[.[[#....#',
+  '#..5..#.....#2...!#..4..#.../#',
+  '#[...[#8...]#.....#[[.[[#....#',
+  '#4...|#.....#0....#!....#...5#',
+  '#3...6#1...@#6...@#2...0#....#',
+  '###D#####D#####D#####D####.###',
+  '#...........................P#',
+  '#P...........................#',
+  '###D#####..###..#####D####D###',
+  '#8...8#2]..[1[..]2#8...8#...0#',
+  '#[...[#...........#.h.h.#...]#',
+  '#....7#7..[...[..4#!....#.[..#',
+  '#[...]#...........#e...e#...]#',
+  '#.....#..[[...|...#1....#.[.2#',
+  '#[....#0.........@#.h..7#....#',
+  '#5.1.9#5<<.9....{3#P)..@#.[6@#',
+  '##############EE##############',
+];
+
+const HOSP_UPSTAIRS = [
+  '##############################',
+  '#2]/]5#5]/.1#4]/.4#7]/]7##VV##',
+  '#.....#.....#.....#.....##VV##',
+  '#[.[.[#[.[.[#..[..#.[.[.#....#',
+  '#0...6#3...7#@...2#..5..#.../#',
+  '#[.[.[#[.[.[#]...]#.....#....#',
+  '#|...9#|...@#.....#!....#...1#',
+  '#@...4#6...4#9...!#0...2#....#',
+  '###D#####D#####D#####D####.###',
+  '#...........................P#',
+  '#P...........................#',
+  '###D#####D####..#####D####D###',
+  '#5...6#8...1#1...3#2...5#...9#',
+  '#.....#[...[#]...]#b...]#...]#',
+  '#.[..@#.....#.....#4....#.[.1#',
+  '#....]#[.0.[#....!#.ddd.#...7#',
+  '#..[..#.....#.....#..@..#.[.]#',
+  '#3....#5...|#]...]#.....#....#',
+  '#4P.]2#9.h.2#@.0.1#6P|b0#.[38#',
+  '##############################',
+];
+
 const LEVELS = [
   { title: 'THE HOUSE', done: 'FIRST LEVEL COMPLETE', place: 'house', ground: GROUND, upstairs: UPSTAIRS,
     names: ['FRONT YARD', 'GROUND FLOOR', 'UPSTAIRS'],
@@ -1134,9 +1186,18 @@ const LEVELS = [
               f2: [[4,15,'{'],[5,15,'{'],[6,15,'{'],[7,15,'{'],[4,16,'{'],[5,16,'{'],[6,16,'{'],[7,16,'{'],[16,15,'{'],[17,15,'{'],[18,15,'{'],[19,15,'{'],[16,16,'{'],[17,16,'{'],[18,16,'{'],[19,16,'{'],[30,15,'{'],[31,15,'{'],[32,15,'{'],[33,15,'{'],[30,16,'{'],[31,16,'{'],[32,16,'{'],[33,16,'{'],[12,15,'>'],[12,16,'>'],[13,15,'<'],[13,16,'<'],[40,15,'>'],[40,16,'>'],[41,15,'<'],[41,16,'<'],[23,15,'>'],[24,15,'>'],[23,16,'<'],[24,16,'<']] },
     cops: { f1: [[3,2,[[3,2],[1,3],[3,6],[5,3]]], [9,2,[[9,2],[7,4],[11,4],[9,6]]], [15,4,[[15,4],[14,2],[16,6],[15,7]]], [21,2,[[21,2],[20,4],[22,6],[21,7]]], [3,14,[[3,14],[2,12],[4,16],[3,12]]], [8,13,[[8,13],[10,15],[9,17],[8,15]]], [16,13,[[16,13],[14,15],[16,17],[15,16]]], [12,13,[[12,13],[11,17],[13,17],[11,14]]], [12,16,[[12,16],[15,13],[9,13],[12,14]]], [21,14,[[21,14],[19,13],[23,16],[21,12]]], [26,15,[[26,15],[25,13],[27,17],[26,12]]], [5,9,[[5,9],[27,10],[14,10]]], [22,10,[[22,10],[3,10],[16,9]]], [17,9,[[17,9],[2,9],[27,9]]], [10,10,[[10,10],[20,10],[2,10]]], [13,9,[[13,9],[24,9],[6,9]]], [8,9,[[8,9],[18,10],[26,10]]], [26,5,[[26,5],[27,10],[25,9],[26,6]]]],
             f2: [[3,2,[[3,2],[2,4],[4,6],[3,7]]], [9,2,[[9,2],[8,4],[10,6],[9,7]]], [15,4,[[15,4],[14,2],[16,6],[15,7]]], [21,2,[[21,2],[20,4],[22,6],[21,7]]], [3,13,[[3,13],[1,15],[4,17],[3,12]]], [9,14,[[9,14],[8,16],[10,17],[9,12]]], [14,13,[[14,13],[16,15],[14,17],[15,12]]], [16,16,[[16,16],[14,15],[16,13],[15,17]]], [21,13,[[21,13],[19,15],[23,17],[21,12]]], [27,15,[[27,15],[25,13],[27,17],[25,17]]], [5,9,[[5,9],[27,10],[14,10]]], [20,10,[[20,10],[3,9],[15,9]]], [11,10,[[11,10],[1,9],[22,10]]], [24,9,[[24,9],[8,9],[27,10]]], [16,9,[[16,9],[26,9],[4,10]]], [8,10,[[8,10],[18,9],[2,10]]], [14,9,[[14,9],[23,10],[6,10]]], [26,5,[[26,5],[25,4],[27,9],[27,6]]]] } },
+  { title: 'THE HOSPITAL', done: 'NINETEENTH LEVEL COMPLETE', place: 'hospital', ground: HOSP_GROUND, upstairs: HOSP_UPSTAIRS, lootBase: 210,
+    names: ['OUTSIDE THE HOSPITAL', 'THE HOSPITAL HALL', 'UPSTAIRS HALL'],
+    flats: { f1: [[1,1,5,7],[7,1,11,7],[13,1,17,7],[19,1,23,7],[1,12,5,18],[7,12,17,18],[19,12,23,18],[25,12,28,18]], f2: [[1,1,5,7],[7,1,11,7],[13,1,17,7],[19,1,23,7],[1,12,5,18],[7,12,11,18],[13,12,17,18],[19,12,23,18],[25,12,28,18]] },
+    flatWord: 'ROOMS', flatNames: ['EMERGENCY ROOM', 'X-RAY ROOM', 'PHARMACY', 'LABORATORY', 'BABY WARD', 'RECEPTION', 'GIFT SHOP', 'LAUNDRY', 'WARD A', 'WARD B', 'OPERATING ROOM', 'DENTIST', "DOCTORS' ROOM", "CHILDREN'S WARD", 'SCAN ROOM', "DIRECTOR'S OFFICE", 'STORE ROOM'],
+    stretch: { cols: [1,1,4,4,7,7,10,10,13,13,16,16,19,19,22,24,24], rows: [2,3,4,6,9,9,9,9,13,14,15,17] },
+    extras: { f1: [[20,24,'z'],[21,24,'z'],[20,25,'z'],[21,25,'z'],[22,15,'}'],[23,15,'}'],[22,16,'}'],[23,16,'}'],[20,16,'1'],[36,15,'0'],[9,15,'5'],[27,16,'@'],[4,15,'{'],[5,15,'{'],[6,15,'{'],[7,15,'{'],[4,16,'{'],[5,16,'{'],[6,16,'{'],[7,16,'{'],[30,15,'{'],[31,15,'{'],[32,15,'{'],[33,15,'{'],[30,16,'{'],[31,16,'{'],[32,16,'{'],[33,16,'{'],[12,15,'>'],[12,16,'>'],[13,15,'<'],[13,16,'<'],[40,15,'>'],[40,16,'>'],[41,15,'<'],[41,16,'<']],      // the reception desk; then, down the middle of the hall, the fountain, four treasures, the medicine cupboards, benches and flower planters: [column, row, piece] on the grown map
+              f2: [[24,24,'('],[25,24,'('],[24,25,'('],[25,25,'('],[4,15,'{'],[5,15,'{'],[6,15,'{'],[7,15,'{'],[4,16,'{'],[5,16,'{'],[6,16,'{'],[7,16,'{'],[16,15,'{'],[17,15,'{'],[18,15,'{'],[19,15,'{'],[16,16,'{'],[17,16,'{'],[18,16,'{'],[19,16,'{'],[30,15,'{'],[31,15,'{'],[32,15,'{'],[33,15,'{'],[30,16,'{'],[31,16,'{'],[32,16,'{'],[33,16,'{'],[12,15,'>'],[12,16,'>'],[13,15,'<'],[13,16,'<'],[40,15,'>'],[40,16,'>'],[41,15,'<'],[41,16,'<'],[23,15,'>'],[24,15,'>'],[23,16,'<'],[24,16,'<']] },    // the scanner, then the hall
+    cops: { f1: [[3,2,[[3,2],[2,3],[3,6],[4,3]]], [9,2,[[9,2],[7,4],[11,4],[9,6]]], [15,4,[[15,4],[14,2],[16,6],[15,7]]], [21,2,[[21,2],[20,4],[22,6],[21,7]]], [3,14,[[3,14],[2,12],[4,16],[3,12]]], [8,13,[[8,13],[10,15],[9,17],[8,15]]], [16,13,[[16,13],[14,15],[16,17],[15,16]]], [12,13,[[12,13],[11,17],[13,17],[11,14]]], [12,16,[[12,16],[15,13],[9,13],[12,14]]], [21,14,[[21,14],[19,13],[23,16],[21,12]]], [26,15,[[26,15],[25,13],[27,17],[26,12]]], [5,9,[[5,9],[27,10],[14,10]]], [22,10,[[22,10],[3,10],[16,9]]], [17,9,[[17,9],[2,9],[27,9]]], [10,10,[[10,10],[20,10],[2,10]]], [13,9,[[13,9],[24,9],[6,9]]], [8,9,[[8,9],[18,10],[26,10]]], [15,10,[[15,10],[25,9],[4,9]]], [26,5,[[26,5],[27,10],[25,9],[26,6]]]],
+            f2: [[3,2,[[3,2],[2,4],[4,6],[3,7]]], [9,2,[[9,2],[8,4],[10,6],[9,7]]], [15,4,[[15,4],[14,2],[16,6],[15,7]]], [21,2,[[21,2],[20,4],[22,6],[21,7]]], [3,13,[[3,13],[1,15],[4,17],[3,12]]], [9,14,[[9,14],[8,16],[10,17],[9,12]]], [14,13,[[14,13],[16,15],[14,17],[15,12]]], [16,16,[[16,16],[14,14],[16,13],[15,17]]], [21,13,[[21,13],[19,15],[23,17],[21,12]]], [27,15,[[27,15],[25,13],[27,17],[25,17]]], [5,9,[[5,9],[27,10],[14,10]]], [20,10,[[20,10],[3,9],[15,9]]], [11,10,[[11,10],[1,9],[22,10]]], [24,9,[[24,9],[8,9],[27,10]]], [16,9,[[16,9],[26,9],[4,10]]], [8,10,[[8,10],[18,9],[2,10]]], [14,9,[[14,9],[23,10],[6,10]]], [19,9,[[19,9],[7,10],[26,10]]], [26,5,[[26,5],[25,4],[27,9],[27,6]]]] } },
 ];
 let level = 0;
-const NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty', 'Twenty-one', 'Twenty-two', 'Twenty-three', 'Twenty-four', 'Twenty-five', 'Twenty-six', 'Twenty-seven', 'Twenty-eight', 'Twenty-nine', 'Thirty', 'Thirty-one', 'Thirty-two', 'Thirty-three', 'Thirty-four', 'Thirty-five', 'Thirty-six'];
+const NUM_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty', 'Twenty-one', 'Twenty-two', 'Twenty-three', 'Twenty-four', 'Twenty-five', 'Twenty-six', 'Twenty-seven', 'Twenty-eight', 'Twenty-nine', 'Thirty', 'Thirty-one', 'Thirty-two', 'Thirty-three', 'Thirty-four', 'Thirty-five', 'Thirty-six', 'Thirty-seven', 'Thirty-eight'];
 
 // ============================================================
 //  Helpers
@@ -3002,8 +3063,9 @@ function spaceFurniture(B, G, c, r, t) {
   }
 }
 // ---- the school's pieces
-function schoolFurniture(B, G, c, r, t) {
-  const room = mallShop(G, c, r);               // 0 art  1 music  2 science  3 library  4 nurse  5 gym  6 cafeteria  7 janitor  8 class A  9 class B  10 computers  11 maths  12 teachers  13 drama  14 trophies  15 principal  16 lost and found  (-1: out in the hall)
+function schoolFurniture(B, G, c, r, t, as) {
+  const room = as !== undefined ? as : mallShop(G, c, r);   // (the hospital borrows some of these pieces, and says which room's it wants)
+  //               // 0 art  1 music  2 science  3 library  4 nurse  5 gym  6 cafeteria  7 janitor  8 class A  9 class B  10 computers  11 maths  12 teachers  13 drama  14 trophies  15 principal  16 lost and found  (-1: out in the hall)
   if (t === '<' || t === '>' || t === ')') { mallFurniture(B, G, c, r, t); return; }
   if (t === '-') { airFurniture(B, G, c, r, t); return; }
   if (room === 1 && t === '[') { mallFurniture(B, G, c, r, '|'); return; }                 // the music room: guitars, keyboards and drums
@@ -3317,6 +3379,151 @@ function schoolFurniture(B, G, c, r, t) {
     }
   }
 }
+// ---- the hospital's pieces (some are borrowed from the school: its sick-room bed, lab bench, skeleton, cabinets and shelves)
+function hospitalFurniture(B, G, c, r, t) {
+  const room = mallShop(G, c, r);               // 0 emergency  1 x-ray  2 pharmacy  3 laboratory  4 baby ward  5 reception  6 gift shop  7 laundry  8 ward A  9 ward B  10 operating room  11 dentist  12 doctors' room  13 children's ward  14 scan room  15 director  16 store room  (-1: out in the hall)
+  if (t === '<' || t === '>' || t === ')') { mallFurniture(B, G, c, r, t); return; }
+  if (t === '-') { airFurniture(B, G, c, r, t); return; }
+  if (room === -1 && t === '}') { mallFurniture(B, G, c, r, t); return; }                  // the fountain in the hall
+  if (room === -1 && (t === '/' || t === '|')) { schoolFurniture(B, G, c, r, t, -1); return; }      // notice boards and wet-floor signs
+  if (room === 5 && t === ']') { mallFurniture(B, G, c, r, '{'); return; }                 // reception's drinks machines
+  const wall = (dc, dr) => same(G, c + dc, r + dr, '#');
+  let o = wall(0, -1) ? 0 : wall(0, 1) ? 1 : wall(-1, 0) ? 2 : wall(1, 0) ? 3 : (c + r) % 4;
+  if (t === '{' && !wall(0, -1) && !wall(0, 1) && !wall(-1, 0) && !wall(1, 0)) o = same(G, c, r + 1, '{') ? 1 : 0;      // cupboards out in the hall stand back to back
+  const TW = TF(c + 0.5, 0, r + 0.5, [0, Math.PI, -Math.PI / 2, Math.PI / 2][o]);         // z = -0.5 is the wall behind the piece, z = +0.5 is the room
+  const wb = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0, y0, z0, x1, y1, z1, col, m || 0, TW);
+  const k = c * 5 + r * 3, T = TF(c + 0.5, 0, r + 0.5, (k % 8) * Math.PI / 4 + 0.3);
+  const tb = (x0, y0, z0, x1, y1, z1, col, m) => B.box(x0, y0, z0, x1, y1, z1, col, m || 0, T);
+  const nb = (x0, y0, z0, x1, y1, z1, col, m) => B.box(c + 0.5 + x0, y0, r + 0.5 + z0, c + 0.5 + x1, y1, r + 0.5 + z1, col, m || 0);
+  const white = C('#f4f1ea'), pale = C('#e3e7ee'), steel = C('#c9cdd6'), dsteel = C('#5b606c'), black = C('#16181d'), red = C('#e8334a'), green = C('#2f9a5a'), mint = C('#9fd8c0'), blue = C('#2f6fd8'), sky = C('#9fd8ff'), glow = C('#8dffa0'), lamp = C('#fff3c4');
+  const PAINT = ['#e8334a', '#ffb02e', '#ffd84a', '#2f8f4a', '#2f6fd8', '#c77dff', '#ff7eb6', '#5ec8ff'];
+
+  if (t === '(' || t === 'z') {                 // the big pieces: four squares, all drawn by the top left one
+    if (same(G, c - 1, r, t) || same(G, c, r - 1, t)) return;
+    const X = c + 1, Z = r + 1;
+    if (t === '(') {                            // the scanner: a big white ring with a bed that slides into it
+      B.box(X - 0.9, 0, Z - 0.9, X + 0.9, 0.5, Z - 0.1, white); B.box(X - 0.9, 0.5, Z - 0.9, X - 0.45, 1.9, Z - 0.1, white); B.box(X + 0.45, 0.5, Z - 0.9, X + 0.9, 1.9, Z - 0.1, white); B.box(X - 0.9, 1.5, Z - 0.9, X + 0.9, 1.95, Z - 0.1, white);
+      B.box(X - 0.45, 0.5, Z - 0.88, X + 0.45, 1.5, Z - 0.8, black); B.box(X - 0.5, 0.46, Z - 0.1, X + 0.5, 0.5, Z - 0.08, sky, 9); B.box(X - 0.8, 1.62, Z - 0.1, X - 0.55, 1.8, Z - 0.09, glow, 9); B.box(X + 0.55, 1.62, Z - 0.1, X + 0.8, 1.8, Z - 0.09, C('#5ec8ff'), 9);
+      B.box(X - 0.3, 0, Z - 0.1, X + 0.3, 0.5, Z + 0.9, pale); B.box(X - 0.34, 0.5, Z - 0.6, X + 0.34, 0.58, Z + 0.92, steel); B.box(X - 0.3, 0.58, Z - 0.5, X + 0.3, 0.66, Z + 0.9, sky); B.box(X - 0.2, 0.66, Z + 0.55, X + 0.2, 0.72, Z + 0.85, white);
+      return;
+    }
+    // the reception desk: a square white counter with a green stripe, two screens, and a tall glowing cross in the middle
+    B.box(X - 0.95, 0, Z - 0.95, X + 0.95, 1.0, Z + 0.95, white); B.box(X - 0.99, 1.0, Z - 0.99, X + 0.99, 1.06, Z + 0.99, pale); B.box(X - 0.96, 0.5, Z - 0.96, X + 0.96, 0.62, Z + 0.96, green);
+    B.box(X - 0.2, 1.06, Z - 0.2, X + 0.2, 2.2, Z + 0.2, white);
+    for (const [ax, az] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const px = X + ax * 0.205, pz = Z + az * 0.205, w = ax ? 0.005 : 0.05, d = az ? 0.005 : 0.05, w2 = ax ? 0.005 : 0.15, d2 = az ? 0.005 : 0.15;
+      B.box(px - w, 1.5, pz - d, px + w, 2.0, pz + d, glow, 9); B.box(px - w2, 1.7, pz - d2, px + w2, 1.8, pz + d2, glow, 9);
+    }
+    B.box(X - 0.7, 1.06, Z + 0.5, X - 0.3, 1.36, Z + 0.56, black); B.box(X - 0.67, 1.09, Z + 0.56, X - 0.33, 1.33, Z + 0.565, sky, 9);
+    B.box(X + 0.3, 1.06, Z - 0.56, X + 0.7, 1.36, Z - 0.5, black); B.box(X + 0.33, 1.09, Z - 0.565, X + 0.67, 1.33, Z - 0.56, sky, 9);
+    B.box(X + 0.4, 1.06, Z + 0.4, X + 0.7, 1.1, Z + 0.75, C('#d9b98a')); B.box(X - 0.75, 1.06, Z - 0.7, X - 0.55, 1.3, Z - 0.5, C('#2f8f4a'));
+    return;
+  }
+
+  if (t === '{') {                              // a tall white medicine cupboard with a green cross on each door
+    wb(-0.5, 0, -0.5, 0.5, 1.9, 0.08, pale);
+    for (let i = 0; i < 2; i++) {
+      const x0 = -0.48 + i * 0.5;
+      wb(x0, 0.06, 0.08, x0 + 0.46, 1.86, 0.1, white); wb(x0 + 0.36 - i * 0.3, 0.9, 0.1, x0 + 0.4 - i * 0.3, 1.06, 0.13, dsteel);
+      wb(x0 + 0.2, 1.36, 0.1, x0 + 0.26, 1.6, 0.106, green); wb(x0 + 0.11, 1.45, 0.1, x0 + 0.35, 1.51, 0.106, green);
+    }
+    wb(-0.5, 1.9, -0.5, 0.5, 1.94, 0.1, steel);
+    return;
+  }
+
+  if (t === '}') {                              // a folding screen: three curtains on a steel frame
+    for (let i = 0; i < 3; i++) {
+      const x0 = -0.48 + i * 0.32;
+      tb(x0, 0, -0.03, x0 + 0.03, 1.8, 0.03, steel); tb(x0, 1.74, -0.02, x0 + 0.32, 1.78, 0.02, steel);
+      tb(x0 + 0.03, 0.25, -0.01 + (i % 2) * 0.02 - 0.01, x0 + 0.32, 1.74, 0.01 + (i % 2) * 0.02 - 0.01, i % 2 ? mint : sky);
+    }
+    tb(0.45, 0, -0.03, 0.48, 1.8, 0.03, steel);
+    return;
+  }
+
+  if (t === '/') {                              // an eye chart on a stand: rows of letters that get smaller and smaller
+    const z = -0.15;
+    for (const s of [-1, 1]) { wb(s * 0.33 - 0.03, 0, -0.24, s * 0.33 + 0.03, 1.9, -0.18, steel); wb(s * 0.33 - 0.04, 0, -0.42, s * 0.33 + 0.04, 0.06, 0.06, steel); }
+    wb(-0.36, 0.7, -0.2, 0.36, 1.9, z, steel); wb(-0.32, 0.74, z, 0.32, 1.86, z + 0.006, white, 9);
+    for (let j = 0; j < 6; j++) { const n = j + 1, s = 0.16 - j * 0.022, y = 1.68 - j * 0.16 + (0.16 - s) / 2, gap = s * 0.5, w = n * s + (n - 1) * gap; for (let i = 0; i < n; i++) wb(-w / 2 + i * (s + gap), y, z + 0.006, -w / 2 + i * (s + gap) + s, y + s, z + 0.01, j === 4 ? red : black, 9); }
+    return;
+  }
+
+  if (t === '|') {                              // a wheelchair
+    tb(-0.22, 0.42, -0.2, 0.22, 0.48, 0.2, blue); tb(-0.22, 0.48, -0.22, 0.22, 0.95, -0.17, blue); tb(-0.25, 0.6, -0.2, -0.22, 0.66, 0.18, black); tb(0.22, 0.6, -0.2, 0.25, 0.66, 0.18, black);
+    for (const s of [-1, 1]) {
+      const x = s * 0.27;
+      tb(x - 0.02, 0.0, -0.3, x + 0.02, 0.6, -0.26, dsteel); tb(x - 0.02, 0.0, 0.02, x + 0.02, 0.6, 0.06, dsteel); tb(x - 0.02, 0.0, -0.3, x + 0.02, 0.04, 0.06, dsteel); tb(x - 0.02, 0.56, -0.3, x + 0.02, 0.6, 0.06, dsteel);
+      tb(x - 0.015, 0.28, -0.26, x + 0.015, 0.32, 0.02, steel); tb(x - 0.015, 0.04, -0.14, x + 0.015, 0.56, -0.1, steel);
+      tb(x - 0.02, 0, 0.24, x + 0.02, 0.16, 0.4, dsteel); tb(s * 0.1 - 0.06, 0.1, 0.3, s * 0.1 + 0.06, 0.13, 0.46, steel);
+    }
+    tb(-0.24, 0.95, -0.3, -0.2, 0.99, -0.17, black); tb(0.2, 0.95, -0.3, 0.24, 0.99, -0.17, black);
+    return;
+  }
+
+  const monitor = () => {                       // a heart monitor on a stand, its green line glowing
+    wb(-0.2, 0, -0.3, 0.2, 0.05, 0.0, dsteel); wb(-0.03, 0.05, -0.18, 0.03, 1.1, -0.12, steel);
+    wb(-0.26, 1.1, -0.3, 0.26, 1.5, -0.02, pale); wb(-0.22, 1.14, -0.02, 0.22, 1.46, -0.014, black);
+    const Y = [1.28, 1.28, 1.4, 1.2, 1.28, 1.28, 1.34, 1.28];
+    for (let i = 0; i < 8; i++) wb(-0.2 + i * 0.05, Math.min(Y[i], Y[(i + 1) % 8]), -0.014, -0.15 + i * 0.05, Math.max(Y[i], Y[(i + 1) % 8]) + 0.02, -0.01, glow, 9);
+    wb(0.12, 1.16, -0.014, 0.2, 1.2, -0.01, red, 9);
+  };
+  if (t === ']') {
+    if (room === 1) {                           // a light box on the wall showing two X-ray pictures, over a low cupboard
+      wb(-0.46, 1.0, -0.5, 0.46, 1.9, -0.44, dsteel); wb(-0.42, 1.04, -0.44, -0.02, 1.86, -0.435, C('#cfe8ff'), 9); wb(0.02, 1.04, -0.44, 0.42, 1.86, -0.435, C('#cfe8ff'), 9);
+      wb(-0.24, 1.1, -0.435, -0.2, 1.8, -0.43, black, 9); wb(-0.34, 1.5, -0.435, -0.1, 1.54, -0.43, black, 9); wb(-0.32, 1.36, -0.435, -0.12, 1.4, -0.43, black, 9); wb(-0.3, 1.22, -0.435, -0.14, 1.26, -0.43, black, 9); wb(-0.28, 1.66, -0.435, -0.16, 1.8, -0.43, black, 9);
+      wb(0.14, 1.1, -0.435, 0.2, 1.5, -0.43, black, 9); wb(0.24, 1.1, -0.435, 0.3, 1.5, -0.43, black, 9); wb(0.12, 1.5, -0.435, 0.32, 1.6, -0.43, black, 9); wb(0.16, 1.6, -0.435, 0.28, 1.8, -0.43, black, 9);
+      wb(-0.46, 0, -0.5, 0.46, 0.8, -0.1, white); wb(-0.01, 0.05, -0.1, 0.01, 0.75, -0.095, dsteel); wb(-0.46, 0.8, -0.5, 0.46, 0.84, -0.08, steel);
+    } else if (room === 2) schoolFurniture(B, G, c, r, t, 7);       // shelves of medicine bottles
+    else if (room === 3) schoolFurniture(B, G, c, r, t, 2);         // the laboratory's skeleton
+    else if (room === 12) schoolFurniture(B, G, c, r, t, 12);       // the doctors' cupboards and coffee machine
+    else if (room === 15) schoolFurniture(B, G, c, r, t, 15);       // the director's filing cabinet
+    else if (room === 7 || room === 16) schoolFurniture(B, G, c, r, t, 8);      // shelves of folded sheets and bags
+    else if (room === 10 || room === 14 || room === 0) monitor();
+    else schoolFurniture(B, G, c, r, t, 4);                         // a white medicine cabinet with a first-aid box above it
+    return;
+  }
+
+  // '[': it depends on the room
+  if (room === 3) { schoolFurniture(B, G, c, r, t, 2); return; }    // lab benches with glowing flasks
+  if (room === 12) { schoolFurniture(B, G, c, r, t, 12); return; }  // the doctors' table
+  if (room === 16) { schoolFurniture(B, G, c, r, t, 16); return; }  // boxes in the store room
+  if (room === 1) {                             // the X-ray table, with the machine on its arm above
+    nb(-0.46, 0.7, -0.3, 0.46, 0.78, 0.3, black); nb(-0.4, 0, -0.24, 0.4, 0.7, 0.24, pale); nb(-0.44, 0.78, -0.28, 0.44, 0.8, 0.28, sky);
+    nb(-0.46, 0, -0.42, -0.36, 1.9, -0.32, white); nb(-0.46, 1.8, -0.42, 0.1, 1.9, -0.32, white); nb(-0.1, 1.45, -0.42, 0.14, 1.8, 0.0, white); nb(-0.06, 1.38, -0.2, 0.1, 1.45, -0.04, dsteel); nb(-0.02, 1.36, -0.16, 0.06, 1.38, -0.08, glow, 9);
+  } else if (room === 2) {                      // the pharmacy counter: bottles and boxes of pills
+    nb(-0.5, 0, -0.3, 0.5, 0.9, 0.3, white); nb(-0.5, 0.9, -0.34, 0.5, 0.95, 0.34, mint); nb(-0.5, 0.4, 0.3, 0.5, 0.5, 0.305, green);
+    for (let i = 0; i < 4; i++) { const x = -0.4 + i * 0.22, h = 0.12 + ((k + i) % 3) * 0.05, col = C(PAINT[(k + i * 3) % 8]); nb(x, 0.95, -0.2, x + 0.1, 0.95 + h, -0.1, col); nb(x + 0.02, 0.95 + h, -0.18, x + 0.08, 0.98 + h, -0.12, white); }
+    nb(-0.3, 0.95, 0.04, -0.06, 1.0, 0.2, white); nb(-0.2, 1.0, 0.09, -0.16, 1.004, 0.15, red); nb(-0.21, 1.0, 0.11, -0.15, 1.004, 0.13, red); nb(0.1, 0.95, 0.06, 0.34, 0.99, 0.18, C(PAINT[(k + 4) % 8]));
+  } else if (room === 4) {                      // a baby's cot with bars and a soft blanket
+    const soft = C(['#ffd0e0', '#cfe8ff', '#fff3b0', '#d6f5c9'][k % 4]);
+    nb(-0.3, 0.4, -0.4, 0.3, 0.46, 0.4, white); nb(-0.28, 0.46, -0.38, 0.28, 0.54, 0.38, white); nb(-0.26, 0.54, -0.1, 0.26, 0.58, 0.36, soft); nb(-0.16, 0.54, -0.34, 0.16, 0.6, -0.16, pale);
+    for (const [px, pz] of [[-0.3, -0.4], [0.26, -0.4], [-0.3, 0.36], [0.26, 0.36]]) nb(px, 0, pz, px + 0.04, 0.9, pz + 0.04, white);
+    for (let i = 0; i < 6; i++) { nb(-0.3, 0.46, -0.32 + i * 0.13, -0.28, 0.86, -0.3 + i * 0.13, white); nb(0.28, 0.46, -0.32 + i * 0.13, 0.3, 0.86, -0.3 + i * 0.13, white); }
+    nb(-0.3, 0.86, -0.4, -0.27, 0.9, 0.4, white); nb(0.27, 0.86, -0.4, 0.3, 0.9, 0.4, white); nb(-0.3, 0.46, -0.4, 0.3, 0.9, -0.37, white); nb(-0.3, 0.46, 0.37, 0.3, 0.9, 0.4, white);
+    nb(-0.02, 0.9, -0.39, 0.02, 1.4, -0.35, steel); nb(-0.02, 1.36, -0.39, 0.02, 1.4, 0.0, steel); for (let i = 0; i < 3; i++) nb(-0.12 + i * 0.1, 1.2 - (i % 2) * 0.06, -0.14 + i * 0.05, -0.06 + i * 0.1, 1.26 - (i % 2) * 0.06, -0.08 + i * 0.05, C(PAINT[(k + i * 2) % 8]));
+  } else if (room === 5) {                      // a row of three waiting-room seats
+    wb(-0.48, 0.2, -0.3, 0.48, 0.26, -0.24, dsteel); wb(-0.44, 0, -0.36, -0.38, 0.2, 0.1, dsteel); wb(0.38, 0, -0.36, 0.44, 0.2, 0.1, dsteel);
+    for (let i = 0; i < 3; i++) { const x0 = -0.47 + i * 0.32, col = i % 2 ? sky : blue; wb(x0, 0.26, -0.42, x0 + 0.3, 0.46, 0.1, col); wb(x0, 0.46, -0.44, x0 + 0.3, 0.95, -0.36, col); }
+  } else if (room === 7) {                      // a washing machine with a round window, and a basket of sheets on top
+    wb(-0.4, 0, -0.5, 0.4, 0.95, 0.2, white); wb(-0.22, 0.25, 0.2, 0.22, 0.69, 0.215, steel); wb(-0.16, 0.31, 0.215, 0.16, 0.63, 0.22, C('#27364f')); wb(-0.1, 0.33, 0.22, 0.08, 0.45, 0.224, sky);
+    wb(-0.36, 0.78, 0.2, 0.36, 0.9, 0.21, pale); wb(0.2, 0.81, 0.21, 0.3, 0.87, 0.22, glow, 9); wb(-0.3, 0.81, 0.21, -0.2, 0.87, 0.23, dsteel);
+    wb(-0.3, 0.95, -0.4, 0.3, 1.15, 0.05, C('#c9a877')); wb(-0.26, 1.15, -0.36, 0.26, 1.24, 0.0, k % 2 ? sky : white);
+  } else if (room === 10) {                     // the operating table under its big round lamp
+    nb(-0.3, 0, -0.1, 0.3, 0.1, 0.1, dsteel); nb(-0.06, 0.1, -0.06, 0.06, 0.8, 0.06, steel); nb(-0.34, 0.8, -0.5, 0.34, 0.88, 0.5, black); nb(-0.32, 0.88, -0.2, 0.32, 0.92, 0.48, green); nb(-0.2, 0.88, -0.46, 0.2, 0.96, -0.24, white);
+    nb(-0.03, 2.3, -0.03, 0.03, 2.6, 0.03, steel); nb(-0.36, 2.16, -0.36, 0.36, 2.3, 0.36, pale); nb(-0.3, 2.14, -0.3, 0.3, 2.16, 0.3, lamp, 9);
+  } else if (room === 11) {                     // the dentist's chair, with its lamp and a tray of tools
+    wb(-0.26, 0, -0.2, 0.26, 0.12, 0.3, dsteel); wb(-0.08, 0.12, -0.05, 0.08, 0.45, 0.15, steel);
+    wb(-0.24, 0.45, -0.1, 0.24, 0.58, 0.45, mint); wb(-0.24, 0.58, -0.4, 0.24, 0.7, -0.1, mint); wb(-0.22, 0.7, -0.5, 0.22, 0.84, -0.34, mint); wb(-0.14, 0.84, -0.5, 0.14, 1.0, -0.4, mint);
+    wb(-0.3, 0.6, -0.2, -0.24, 0.66, 0.3, white); wb(0.24, 0.6, -0.2, 0.3, 0.66, 0.3, white);
+    wb(0.36, 0, -0.3, 0.42, 1.6, -0.24, steel); wb(0.1, 1.54, -0.3, 0.42, 1.6, -0.24, steel); wb(0.02, 1.4, -0.36, 0.22, 1.54, -0.18, pale); wb(0.06, 1.38, -0.32, 0.18, 1.4, -0.22, lamp, 9);
+    wb(-0.46, 0.9, 0.1, -0.3, 0.92, 0.4, steel); wb(-0.42, 0.0, 0.22, -0.38, 0.9, 0.26, steel); wb(-0.44, 0.92, 0.14, -0.42, 0.93, 0.36, dsteel); wb(-0.39, 0.92, 0.14, -0.37, 0.93, 0.36, dsteel);
+  } else {                                      // a hospital bed with a drip on a stand (a bright blanket in the children's ward)
+    schoolFurniture(B, G, c, r, t, 4);
+    if (room === 13) { wb(-0.35, 0.53, -0.05, 0.35, 0.54, 0.485, C(PAINT[(k + 1) % 8])); wb(-0.2, 0.54, 0.1, 0.2, 0.545, 0.36, C(PAINT[(k + 4) % 8])); }
+    wb(0.4, 0, -0.44, 0.44, 1.75, -0.4, steel); wb(0.34, 0, -0.5, 0.5, 0.04, -0.34, dsteel); wb(0.34, 1.71, -0.44, 0.5, 1.75, -0.4, steel); wb(0.36, 1.42, -0.46, 0.46, 1.71, -0.38, C('#dff4ff')); wb(0.405, 0.9, -0.425, 0.415, 1.42, -0.415, C('#dff4ff'));
+  }
+}
 function furniture(B, G, c, r, t) {
   const sameAs = (dc, dr, ...ts) => ts.some(x => same(G, c + dc, r + dr, x));
   if (level === 2 && LOOT_TILES.includes(t)) {  // the bank: what its robberies stand on
@@ -3332,6 +3539,13 @@ function furniture(B, G, c, r, t) {
       B.box(c + 0.06, 0.1, r + 0.06, c + 0.94, 0.16, r + 0.94, C(steel ? '#8d95a3' : '#8f6238'));
       for (const px of [0.1, 0.45, 0.8]) B.box(c + px, 0, r + 0.08, c + px + 0.1, 0.1, r + 0.92, C(steel ? '#59606e' : '#5a3a1f'));
     }
+    return;
+  }
+  if (level === 18 && '([]{}/|)<>-z'.includes(t)) { hospitalFurniture(B, G, c, r, t); return; }
+  if (level === 18 && LOOT_TILES.includes(t)) { // the hospital: every treasure sits on a steel trolley with a green cloth
+    B.box(c + 0.22, 0.72, r + 0.22, c + 0.78, 0.78, r + 0.78, C('#c9cdd6')); B.box(c + 0.2, 0.78, r + 0.2, c + 0.8, 0.8, r + 0.8, C('#2f9a5a')); B.box(c + 0.24, 0.3, r + 0.24, c + 0.76, 0.33, r + 0.76, C('#c9cdd6'));
+    for (const [px, pz] of [[0.24, 0.24], [0.72, 0.24], [0.24, 0.72], [0.72, 0.72]]) { B.box(c + px, 0.06, r + pz, c + px + 0.04, 0.72, r + pz + 0.04, C('#8d95a3')); B.box(c + px - 0.02, 0, r + pz - 0.02, c + px + 0.06, 0.06, r + pz + 0.06, C('#16181d')); }
+    B.box(c + 0.32, 0.33, r + 0.34, c + 0.5, 0.45, r + 0.5, C('#f4f1ea')); B.box(c + 0.56, 0.33, r + 0.4, c + 0.66, 0.5, r + 0.5, C('#9fd8ff'));
     return;
   }
   if (level === 17 && '([]{}/|)<>-z'.includes(t)) { schoolFurniture(B, G, c, r, t); return; }
@@ -4025,20 +4239,20 @@ function wallWindow(B, plane, at, dir, a0, a1, y0, y1, glass) {
 }
 
 function buildInterior(area) {
-  const B = new Batch(40000), G = area.grid, f1 = area.id === 'f1', mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, space = level === 8, choc = level === 9, sea = level === 10, pirate = level === 11, robot = level === 12, apt = level === 13, air = level === 14, mall = level === 15, zoo = level === 16, school = level === 17, wallMat = robot ? 13 : pirate ? 7 : space || sea ? 11 : castle || pyr ? 8 : 3;
-  const wallCol = C(school ? (f1 ? '#e8dfba' : '#cfe0e6') : zoo ? (f1 ? '#cfdcae' : '#dccfa6') : mall ? (f1 ? '#e6d9bf' : '#d6e0cf') : air ? (f1 ? '#cfd6e0' : '#c6d3e4') : apt ? (f1 ? '#dccfb0' : '#bfd0c6') : robot ? (f1 ? '#9aa3b0' : '#a7a5b3') : pirate ? (f1 ? '#8a6238' : '#96683c') : sea ? (f1 ? '#7fb3b5' : '#86a8c4') : choc ? (f1 ? '#ecd9b4' : '#d9b48a') : space ? (f1 ? '#b9c3d1' : '#a9b6c9') : candy ? (f1 ? '#f4b8d2' : '#b4e2d0') : pyr ? (f1 ? '#c2a268' : '#b08e58') : castle ? (f1 ? '#8f8c86' : '#857f8e') : toy ? (f1 ? '#ecd27a' : '#8fc3e6') : jew ? (f1 ? '#d9c8d0' : '#a99bb5') : bank ? (f1 ? '#c2c8cc' : '#8e98a6') : mus ? (f1 ? '#c9c2b0' : '#aaa0ba') : f1 ? '#b3a184' : '#8fa5a8');
+  const B = new Batch(40000), G = area.grid, f1 = area.id === 'f1', mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, space = level === 8, choc = level === 9, sea = level === 10, pirate = level === 11, robot = level === 12, apt = level === 13, air = level === 14, mall = level === 15, zoo = level === 16, school = level === 17, hosp = level === 18, wallMat = robot ? 13 : pirate ? 7 : space || sea ? 11 : castle || pyr ? 8 : 3;
+  const wallCol = C(hosp ? (f1 ? '#dfeee6' : '#dbe6f0') : school ? (f1 ? '#e8dfba' : '#cfe0e6') : zoo ? (f1 ? '#cfdcae' : '#dccfa6') : mall ? (f1 ? '#e6d9bf' : '#d6e0cf') : air ? (f1 ? '#cfd6e0' : '#c6d3e4') : apt ? (f1 ? '#dccfb0' : '#bfd0c6') : robot ? (f1 ? '#9aa3b0' : '#a7a5b3') : pirate ? (f1 ? '#8a6238' : '#96683c') : sea ? (f1 ? '#7fb3b5' : '#86a8c4') : choc ? (f1 ? '#ecd9b4' : '#d9b48a') : space ? (f1 ? '#b9c3d1' : '#a9b6c9') : candy ? (f1 ? '#f4b8d2' : '#b4e2d0') : pyr ? (f1 ? '#c2a268' : '#b08e58') : castle ? (f1 ? '#8f8c86' : '#857f8e') : toy ? (f1 ? '#ecd27a' : '#8fc3e6') : jew ? (f1 ? '#d9c8d0' : '#a99bb5') : bank ? (f1 ? '#c2c8cc' : '#8e98a6') : mus ? (f1 ? '#c9c2b0' : '#aaa0ba') : f1 ? '#b3a184' : '#8fa5a8');
   // floors
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const t = G[r][c];
     if (t === '#' || t === 'V') continue;
-    const tiled = mall || zoo || school ? (r > mr(8) && r < mr(11)) : air ? true : apt ? (r > mr(8) && r < mr(11)) : pirate ? false : sea || robot ? true : choc ? (f1 || (COLMAP[c] >= 13 && COLMAP[c] <= 21 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7)) : mus || bank || toy || castle || pyr || candy || space || (jew ? f1 : f1 ? (COLMAP[c] >= 1 && COLMAP[c] <= 8 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7) : (COLMAP[c] >= 10 && COLMAP[c] <= 19 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7));
-    const col = t === 'E' ? C('#77736b') : tiled ? C(school ? (f1 ? '#d9d4c4' : '#cfd8d6') : zoo ? (f1 ? '#cbbd98' : '#c4b48f') : mall ? (f1 ? '#cdbb9c' : '#d2c9b6') : air ? (f1 ? '#c2c8d2' : '#d6dbe4') : robot ? (f1 ? '#6c727c' : '#9197a3') : sea ? (f1 ? '#4f7c88' : '#c4e2e0') : choc ? (f1 ? '#dcc098' : '#e6d6bc') : space ? (f1 ? '#7c8798' : '#727e94') : candy ? (f1 ? '#fbeaf1' : '#e8f6ef') : pyr ? (f1 ? '#cdb783' : '#bca36f') : castle ? (f1 ? '#a8a297' : '#9d97a6') : toy ? (f1 ? '#efe6d2' : '#d6e6ee') : jew ? '#e6dcd6' : bank ? (f1 ? '#dcded8' : '#aeb6c1') : mus ? (f1 ? '#d6d2c8' : '#cdd2dc') : f1 ? '#d2ccbc' : '#b9d6dc') : C(pirate ? (f1 ? '#a37a48' : '#b38a56') : '#8f6338');
+    const tiled = hosp ? true : mall || zoo || school ? (r > mr(8) && r < mr(11)) : air ? true : apt ? (r > mr(8) && r < mr(11)) : pirate ? false : sea || robot ? true : choc ? (f1 || (COLMAP[c] >= 13 && COLMAP[c] <= 21 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7)) : mus || bank || toy || castle || pyr || candy || space || (jew ? f1 : f1 ? (COLMAP[c] >= 1 && COLMAP[c] <= 8 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7) : (COLMAP[c] >= 10 && COLMAP[c] <= 19 && ROWMAP[r] >= 1 && ROWMAP[r] <= 7));
+    const col = t === 'E' ? C('#77736b') : tiled ? C(hosp ? (f1 ? '#d6dedc' : '#d3dbe2') : school ? (f1 ? '#d9d4c4' : '#cfd8d6') : zoo ? (f1 ? '#cbbd98' : '#c4b48f') : mall ? (f1 ? '#cdbb9c' : '#d2c9b6') : air ? (f1 ? '#c2c8d2' : '#d6dbe4') : robot ? (f1 ? '#6c727c' : '#9197a3') : sea ? (f1 ? '#4f7c88' : '#c4e2e0') : choc ? (f1 ? '#dcc098' : '#e6d6bc') : space ? (f1 ? '#7c8798' : '#727e94') : candy ? (f1 ? '#fbeaf1' : '#e8f6ef') : pyr ? (f1 ? '#cdb783' : '#bca36f') : castle ? (f1 ? '#a8a297' : '#9d97a6') : toy ? (f1 ? '#efe6d2' : '#d6e6ee') : jew ? '#e6dcd6' : bank ? (f1 ? '#dcded8' : '#aeb6c1') : mus ? (f1 ? '#d6d2c8' : '#cdd2dc') : f1 ? '#d2ccbc' : '#b9d6dc') : C(pirate ? (f1 ? '#a37a48' : '#b38a56') : '#8f6338');
     B.quad([c, 0, r], [c + 1, 0, r], [c + 1, 0, r + 1], [c, 0, r + 1], col, t === 'E' ? 5 : tiled ? (space || ((sea || robot) && f1) ? 12 : pyr ? 5 : 2) : 1);
   }
   // ceiling
   B.quad([0, WALL_H, 0], [COLS, WALL_H, 0], [COLS, WALL_H, ROWS], [0, WALL_H, ROWS], C(robot ? '#33363d' : pirate ? '#4a321c' : sea ? '#2c4450' : space ? '#3f4654' : '#57525f'), 0);
   // rugs
-  const rugs = school ? [] : zoo ? (f1 ? [[14.1, 12.3, 1.8, 6.6, '#2f6b3a', '#c9a24c']] : []) : mall ? (f1 ? [[14.1, 12.3, 1.8, 6.6, '#7a2c35', '#c9a24c']] : []) : air ? (f1                        // the airport: a blue walkway with yellow edges
+  const rugs = school || hosp ? [] : zoo ? (f1 ? [[14.1, 12.3, 1.8, 6.6, '#2f6b3a', '#c9a24c']] : []) : mall ? (f1 ? [[14.1, 12.3, 1.8, 6.6, '#7a2c35', '#c9a24c']] : []) : air ? (f1                        // the airport: a blue walkway with yellow edges
     ? [[1.5, 9.25, 27, 1.5, '#1f3f6b', '#ffd84a'], [14.1, 12.3, 1.8, 6.6, '#1f3f6b', '#ffd84a']]
     : [[1.5, 9.25, 27, 1.5, '#1f3f6b', '#ffd84a'], [14.1, 12.3, 1.8, 1.4, '#7a1f2b', '#ffd84a']])
     : apt ? (f1                        // the apartments: a long hall runner, and a doormat inside every front door
@@ -4098,10 +4312,10 @@ function buildInterior(area) {
     B.box(1.5, 0, z0, COLS - 1.5, 0.014, z1, C(f1 ? '#d8cfae' : zoo ? '#5b4228' : '#c9a24c'));
     B.box(1.64, 0.014, z0 + 0.14, COLS - 1.64, 0.022, z1 - 0.14, C(f1 ? '#3f7a45' : zoo ? '#8a6b49' : '#7a2c35'));
   }
-  if (school) {                                 // the school: a painted line along each side of the hall, and the court marked out on the gym floor
-    const stripe = C(f1 ? '#2f6fd8' : '#2f8f4a');
+  if (school || hosp) {                         // the school and the hospital: a painted line along each side of the hall, and the court marked out on the gym floor
+    const stripe = C(hosp ? (f1 ? '#e8334a' : '#2f6fd8') : f1 ? '#2f6fd8' : '#2f8f4a');
     B.box(1.2, 0, mr(9) + 0.3, COLS - 1.2, 0.012, mr(9) + 0.4, stripe); B.box(1.2, 0, mr(10) + 0.6, COLS - 1.2, 0.012, mr(10) + 0.7, stripe);
-    if (f1) {
+    if (f1 && school) {
       const gx0 = mc(7) + 0.5, gx1 = mc(17) + 0.5, gz0 = mr(12) + 0.5, gz1 = mr(18) + 0.5, gxm = (gx0 + gx1) / 2, gzm = (gz0 + gz1) / 2, w = C('#f4f1ea'), ln = (xa, za, xb, zb) => B.box(xa, 0, za, xb, 0.012, zb, w);
       ln(gx0, gz0, gx1, gz0 + 0.08); ln(gx0, gz1 - 0.08, gx1, gz1); ln(gx0, gz0, gx0 + 0.08, gz1); ln(gx1 - 0.08, gz0, gx1, gz1); ln(gxm - 0.04, gz0, gxm + 0.04, gz1);
       for (const s of [0, 1]) { const xa = s ? gx1 - 3 : gx0, xb = s ? gx1 : gx0 + 3; ln(xa, gzm - 1.6, xb, gzm - 1.52); ln(xa, gzm + 1.52, xb, gzm + 1.6); ln(s ? xa : xb - 0.08, gzm - 1.6, s ? xa + 0.08 : xb, gzm + 1.6); }
@@ -4151,7 +4365,7 @@ function buildInterior(area) {
     furniture(B, G, c, r, t);
   }
   // moonlit windows on the outer walls
-  const wins = (mall || zoo || school ? (f1
+  const wins = (mall || zoo || school || hosp ? (f1
     ? [[3, 0], [9, 0], [15, 0], [21, 0], [0, 4], [0, 15], [29, 14], [29, 16], [3, 19], [9, 19], [11, 19], [21, 19], [27, 19]]
     : [[3, 0], [9, 0], [15, 0], [21, 0], [0, 4], [0, 15], [29, 14], [29, 16], [3, 19], [9, 19], [15, 19], [21, 19], [27, 19]])
     : air ? (f1
@@ -4471,7 +4685,7 @@ function buildOutside() {
     for (let i = 0; i < 6; i++) B.box(-4.2 + i * 0.34, 0, 9.7, -3.86 + i * 0.34, 1.9 - i * 0.34, 10.5, C('#c9d2de'));
     { const T = TF(52, 26, -38, 2.6), q = 0.45; B.box(-8 * q, 1.6 * q, -1 * q, 8 * q, 3.6 * q, 1 * q, white, 0, T); B.box(-2.4 * q, 1.7 * q, -10 * q, 1 * q, 2 * q, 10 * q, C('#d5dae4'), 0, T); B.box(-10.6 * q, 3.4 * q, -0.14 * q, -8.4 * q, 6.4 * q, 0.14 * q, navy, 0, T); B.box(-10.6 * q, 3 * q, -3.2 * q, -9.2 * q, 3.2 * q, 3.2 * q, C('#d5dae4'), 0, T); B.box(-0.2, 1.3, -0.1, 0.0, 1.5, 0.1, C('#ff4a40'), 9, T); B.box(-0.4, 0.8, -4.6, -0.2, 0.95, -4.4, C('#fff3b0'), 9, T); B.box(-0.4, 0.8, 4.4, -0.2, 0.95, 4.6, C('#fff3b0'), 9, T); }
   } else B.quad([-60, 0, -60], [90, 0, -60], [90, 0, 80], [-60, 0, 80], C(level === 10 ? '#8f9c7c' : level === 6 ? '#b39a62' : '#2c5c3a'), 4);
-  B.quad([14, 0.012, 12], [16, 0.012, 12], [16, 0.012, 19.4], [14, 0.012, 19.4], C(level === 17 ? '#8d9099' : level === 16 ? '#c9b07a' : level === 15 ? '#cdbb9c' : level === 14 ? '#33373f' : level === 12 ? '#2a2d33' : level === 11 ? '#b89468' : level === 8 ? '#2a3140' : level === 10 ? '#3f5f6c' : '#8f8b82'), level === 11 ? 1 : level === 8 || level === 10 || level === 12 ? 12 : 5);
+  B.quad([14, 0.012, 12], [16, 0.012, 12], [16, 0.012, 19.4], [14, 0.012, 19.4], C(level === 18 ? '#b9bec8' : level === 17 ? '#8d9099' : level === 16 ? '#c9b07a' : level === 15 ? '#cdbb9c' : level === 14 ? '#33373f' : level === 12 ? '#2a2d33' : level === 11 ? '#b89468' : level === 8 ? '#2a3140' : level === 10 ? '#3f5f6c' : '#8f8b82'), level === 11 ? 1 : level === 8 || level === 10 || level === 12 ? 12 : 5);
   // fence
   for (let r = 0; r < BASE_R; r++) for (let c = 0; c < BASE_C; c++) {
     if (G[r][c] !== 'F') continue;
@@ -4659,8 +4873,8 @@ function buildOutside() {
   }
   // ---- the house: two storeys with a hole for the front door
   const x0 = HOUSE.c0, x1 = HOUSE.c1 + 1, z0 = HOUSE.r0, z1 = HOUSE.r1 + 1, top = 5.2, ridge = 7.7, zm = (z0 + z1) / 2;
-  const mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, space = level === 8, choc = level === 9, sea = level === 10, pirate = level === 11, robot = level === 12, apt = level === 13, air = level === 14, mall = level === 15, zoo = level === 16, school = level === 17, wm = school ? 8 : zoo ? 7 : mall ? 5 : air ? 11 : apt ? 8 : robot ? 13 : pirate ? 7 : space || sea ? 11 : castle || pyr || choc ? 8 : mus || bank || jew ? 5 : 7;
-  const siding = C(school ? '#a5533c' : zoo ? '#a67c4e' : mall ? '#e3d3b4' : air ? '#b9c4d2' : apt ? '#9c5a44' : robot ? '#7f8794' : pirate ? '#6b4526' : sea ? '#6fa0ad' : choc ? '#96533a' : space ? '#c9d2de' : candy ? '#f2a3c4' : pyr ? '#c9a86a' : castle ? '#8d8f96' : toy ? '#e3b84a' : jew ? '#b79aa8' : bank ? '#8c96a3' : mus ? '#b9b3a4' : '#8b8474'), trim = C('#d7cfba');
+  const mus = level === 1, bank = level === 2, jew = level === 3, toy = level === 4, castle = level === 5, pyr = level === 6, candy = level === 7, space = level === 8, choc = level === 9, sea = level === 10, pirate = level === 11, robot = level === 12, apt = level === 13, air = level === 14, mall = level === 15, zoo = level === 16, school = level === 17, hosp = level === 18, wm = hosp ? 0 : school ? 8 : zoo ? 7 : mall ? 5 : air ? 11 : apt ? 8 : robot ? 13 : pirate ? 7 : space || sea ? 11 : castle || pyr || choc ? 8 : mus || bank || jew ? 5 : 7;
+  const siding = C(hosp ? '#eef1f5' : school ? '#a5533c' : zoo ? '#a67c4e' : mall ? '#e3d3b4' : air ? '#b9c4d2' : apt ? '#9c5a44' : robot ? '#7f8794' : pirate ? '#6b4526' : sea ? '#6fa0ad' : choc ? '#96533a' : space ? '#c9d2de' : candy ? '#f2a3c4' : pyr ? '#c9a86a' : castle ? '#8d8f96' : toy ? '#e3b84a' : jew ? '#b79aa8' : bank ? '#8c96a3' : mus ? '#b9b3a4' : '#8b8474'), trim = C('#d7cfba');
   B.box(x0, 0, z0, 14, top, z1, siding, wm);
   B.box(16, 0, z0, x1, top, z1, siding, wm);
   B.box(14, 2.2, z0, 16, top, z1, siding, wm);
@@ -4708,6 +4922,33 @@ function buildOutside() {
     B.box(3.98, 0.5, 15.65, 4.15, 1.2, 16.35, tyre); B.box(3.96, 0.74, 15.89, 3.98, 0.96, 16.11, C('#c9cdd6'));
     for (const hz of [15.42, 16.3]) B.box(7.85, 0.62, hz, 7.88, 0.84, hz + 0.28, C('#fff3b0'), 9);
     B.box(7.85, 0.36, 15.3, 7.95, 0.5, 16.7, C('#5b606c'));
+  } else if (hosp) {
+    // a white hospital: a flat roof with a blue edge, a glowing red cross on a mast, a porch on two pillars carrying the HOSPITAL sign, green-cross lamps beside the path and an ambulance with its blue lights on
+    const pale = C('#e3e7ee'), blue = C('#2f6fd8'), white = C('#f4f1ea'), blk = C('#16181d'), red = C('#e8334a'), grn = C('#5dff8a'), steel = C('#c9cdd6'), lit = C('#ffe9a8'), navy = C('#1f3358');
+    B.box(x0 - 0.3, top, z0 - 0.3, x1 + 0.3, top + 0.28, z1 + 0.3, blue); B.box(x0 + 0.3, top + 0.28, z0 + 0.3, x1 - 0.3, top + 0.4, z1 - 0.3, C('#8d95a3'));
+    B.box(14.9, top + 0.4, z1 - 1.6, 15.1, top + 1.6, z1 - 1.4, steel);                                                 // the red cross on the roof
+    B.box(14.6, top + 1.6, z1 - 1.62, 15.4, top + 3.6, z1 - 1.38, red, 9); B.box(14.0, top + 2.2, z1 - 1.62, 16.0, top + 3.0, z1 - 1.38, red, 9);
+    B.box(8.2, top + 0.4, 5.0, 11.2, top + 0.44, 8.0, C('#5b606c')); B.box(9.5, top + 0.44, 5.6, 9.9, top + 0.46, 7.4, white); B.box(8.9, top + 0.44, 5.6, 9.3, top + 0.46, 7.4, white); B.box(8.9, top + 0.44, 6.3, 9.9, top + 0.46, 6.7, white);      // the helicopter pad
+    for (const px of [12.1, 17.3]) { B.box(px, 0, z1, px + 0.6, 3.0, z1 + 0.6, white); B.box(px - 0.06, 0, z1, px + 0.66, 0.3, z1 + 0.66, pale); B.box(px - 0.06, 2.8, z1, px + 0.66, 3.0, z1 + 0.66, pale); }
+    B.box(11.5, 3.0, z1, 18.5, 4.3, z1 + 0.6, navy); B.box(11.44, 2.94, z1, 18.56, 3.0, z1 + 0.66, white); B.box(11.44, 4.3, z1, 18.56, 4.36, z1 + 0.66, white);
+    signText(B, 'HOSPITAL', 15, 4.07, z1 + 0.6, C('#e8fff0'));
+    B.box(14.7, 2.86, z1 + 0.2, 15.3, 2.94, z1 + 0.4, lit, 9);
+    for (const gx of [11.5, 18.5]) {            // lamp posts with a glowing green cross
+      B.box(gx - 0.25, 0, 14.25, gx + 0.25, 0.3, 14.75, C('#9a9a94'), 8); B.box(gx - 0.05, 0.3, 14.45, gx + 0.05, 2.6, 14.55, steel); B.box(gx - 0.3, 2.6, 14.42, gx + 0.3, 3.2, 14.58, white);
+      for (const zz of [14.58, 14.41]) { B.box(gx - 0.06, 2.68, zz, gx + 0.06, 3.12, zz + 0.01, grn, 9); B.box(gx - 0.22, 2.84, zz, gx + 0.22, 2.96, zz + 0.01, grn, 9); }
+    }
+    // the ambulance
+    const tyre = C('#111318'), win = C('#27364f');
+    B.box(4.15, 0.4, 15.3, 6.6, 2.3, 16.7, white); B.box(6.6, 0.4, 15.34, 7.4, 1.9, 16.66, white); B.box(7.4, 0.4, 15.38, 7.85, 1.2, 16.62, white);
+    for (const [za, zb] of [[15.29, 15.3], [16.7, 16.71]]) {
+      B.box(4.15, 0.95, za, 7.4, 1.15, zb, red); B.box(6.7, 1.3, za, 7.3, 1.8, zb, win);
+      B.box(5.2, 1.4, za, 5.4, 2.0, zb, red, 9); B.box(5.0, 1.6, za, 5.6, 1.8, zb, red, 9);
+    }
+    B.box(7.4, 1.25, 15.44, 7.41, 1.85, 16.56, win); B.box(4.14, 0.7, 15.5, 4.15, 2.1, 16.5, pale); B.box(4.13, 0.7, 15.98, 4.14, 2.1, 16.02, blk);
+    for (const wx of [4.6, 6.6]) for (const wz of [15.22, 16.64]) { B.box(wx, 0, wz, wx + 0.75, 0.75, wz + 0.14, tyre); B.box(wx + 0.25, 0.25, wz - 0.01, wx + 0.5, 0.5, wz + 0.15, steel); }
+    B.box(6.2, 2.3, 15.5, 6.5, 2.48, 15.9, C('#5ec8ff'), 9); B.box(6.2, 2.3, 16.1, 6.5, 2.48, 16.5, C('#5ec8ff'), 9); B.box(6.2, 2.3, 15.9, 6.5, 2.4, 16.1, white);
+    for (const hz of [15.45, 16.3]) B.box(7.85, 0.75, hz, 7.88, 0.95, hz + 0.25, C('#fff3b0'), 9);
+    B.box(7.85, 0.4, 15.34, 7.95, 0.55, 16.66, blk); B.box(4.05, 0.4, 15.3, 4.15, 0.55, 16.7, blk);
   } else if (school) {
     // a red brick school: a flat roof with a pale stone edge, a clock tower with the school bell over the doors, a porch on two white pillars carrying the SCHOOL sign, a flagpole and a bell on a stone arch beside the path, hopscotch chalked on the path and a yellow school bus
     const pale = C('#e6dcc8'), slate = C('#3a4254'), brick = C('#a5533c'), gold = C('#f2c94c'), dgold = C('#d9a938'), navy = C('#1f3358'), white = C('#f4f1ea'), blk = C('#16181d'), stone = C('#9a9a94'), lit = C('#ffe9a8'), steel = C('#c9cdd6'), red = C('#e8334a');
@@ -5396,8 +5637,8 @@ function buildOutside() {
   const dark = C('#141c30'), green = C('#2c5a34');
   const xs = pyr ? [] : [7.4, 10.8, 17.8, 21.2];        // a pyramid has no windows
   xs.forEach((x, i) => {
-    if (!((sea || pirate || apt || air || mall) && (i === 1 || i === 2))) wallWindow(B, 'z', z1, 1, x, x + 1.4, 3.45, 4.55, mall || zoo || school ? C('#ffdf9a') : air ? C('#9fd8ff') : apt ? (i % 2 ? C('#ffdf9a') : dark) : robot ? C('#9fe8ff') : pirate ? C('#ffdf9a') : i === 1 && !castle && !space ? green : dark);      // the SEA BASE sign is too wide for the middle two
-    wallWindow(B, 'z', z1, 1, x, x + 1.4, 0.9, 2.0, mall || zoo || school ? C('#fff0c4') : air ? C('#ffdf9a') : apt ? (i % 2 ? dark : C('#ffdf9a')) : robot ? C('#ffdf9a') : pirate ? C('#0c0806') : sea ? C('#8ff0e6') : space ? C('#9fe8ff') : jew || toy || candy || choc ? C('#ffdf9a') : dark);       // the shop windows are lit
+    if (!((sea || pirate || apt || air || mall || hosp) && (i === 1 || i === 2))) wallWindow(B, 'z', z1, 1, x, x + 1.4, 3.45, 4.55, mall || zoo || school || hosp ? C('#ffdf9a') : air ? C('#9fd8ff') : apt ? (i % 2 ? C('#ffdf9a') : dark) : robot ? C('#9fe8ff') : pirate ? C('#ffdf9a') : i === 1 && !castle && !space ? green : dark);      // the SEA BASE sign is too wide for the middle two
+    wallWindow(B, 'z', z1, 1, x, x + 1.4, 0.9, 2.0, mall || zoo || school || hosp ? C('#fff0c4') : air ? C('#ffdf9a') : apt ? (i % 2 ? dark : C('#ffdf9a')) : robot ? C('#ffdf9a') : pirate ? C('#0c0806') : sea ? C('#8ff0e6') : space ? C('#9fe8ff') : jew || toy || candy || choc ? C('#ffdf9a') : dark);       // the shop windows are lit
     wallWindow(B, 'z', z0, -1, x, x + 1.4, 3.45, 4.55, dark);
     wallWindow(B, 'z', z0, -1, x, x + 1.4, 0.9, 2.0, dark);
   });
@@ -6964,6 +7205,55 @@ function addLoot(L) {
         dyn.box(-0.11, y0 + lift + 0.08, -0.012, 0.11, y0 + lift + 0.088, 0.012, sil, 0, TP);
         b(px - 0.012, lift - 0.02, pz - 0.012, px + 0.012, lift + 0.02, pz + 0.012, sz < 0 ? red : green, 9);
       }
+    }
+  } else if (L.id >= 211 && L.id <= 222) {      // the hospital's treasures, each turning slowly on its little trolley
+    const y0 = 0.8, a = time * (0.5 + (L.id % 3) * 0.12) + L.c, T = TF(x, 0, z, a);
+    const gold = C('#f2c94c'), dgold = C('#d9a938'), dark = C('#2a2d33'), black = C('#111318'), white = C('#ffffff'), sil = C('#d5dae4'), red = C('#e8334a'), green = C('#5dff8a'), brown = C('#8a5a2b'), cyan = C('#5ef0ff'), pink = C('#ff8fc0');
+    const b = (x0, ya, z0, x1, yb, z1, col, m) => dyn.box(x0, y0 + ya, z0, x1, y0 + yb, z1, col, m || 0, T);
+    if (L.id === 211) {                         // a gold stethoscope, hung on a little stand
+      b(-0.08, 0, -0.06, 0.08, 0.03, 0.06, black); b(-0.012, 0.03, -0.012, 0.012, 0.34, 0.012, dark); b(-0.1, 0.32, -0.012, 0.1, 0.34, 0.012, dark);
+      b(-0.1, 0.12, -0.01, -0.08, 0.32, 0.01, gold, 9); b(0.08, 0.12, -0.01, 0.1, 0.32, 0.01, gold, 9); b(-0.1, 0.1, -0.01, 0.1, 0.12, 0.01, gold, 9); b(-0.01, 0.04, -0.01, 0.01, 0.1, 0.01, gold, 9);
+      b(-0.05, 0.03, 0.012, 0.05, 0.1, 0.04, gold, 9); b(-0.03, 0.045, 0.04, 0.03, 0.085, 0.046, sil);
+    } else if (L.id === 212) {                  // a first-aid kit: a white case with a red cross
+      b(-0.16, 0, -0.1, 0.16, 0.2, 0.1, white, 9); b(-0.03, 0.04, 0.1, 0.03, 0.16, 0.104, red, 9); b(-0.08, 0.08, 0.1, 0.08, 0.12, 0.104, red, 9); b(-0.03, 0.04, -0.104, 0.03, 0.16, -0.1, red, 9); b(-0.08, 0.08, -0.104, 0.08, 0.12, -0.1, red, 9);
+      b(-0.06, 0.2, -0.015, 0.06, 0.25, 0.015, dark); b(-0.165, 0.09, -0.105, 0.165, 0.11, 0.105, sil);
+    } else if (L.id === 213) {                  // the doctor's brown leather bag
+      b(-0.17, 0, -0.09, 0.17, 0.14, 0.09, brown, 9); b(-0.14, 0.14, -0.07, 0.14, 0.2, 0.07, brown, 9); b(-0.17, 0.13, -0.095, 0.17, 0.15, 0.095, gold); b(-0.03, 0.09, 0.09, 0.03, 0.14, 0.1, gold, 9);
+      b(-0.07, 0.2, -0.012, -0.05, 0.27, 0.012, dark); b(0.05, 0.2, -0.012, 0.07, 0.27, 0.012, dark); b(-0.07, 0.25, -0.012, 0.07, 0.27, 0.012, dark);
+    } else if (L.id === 214) {                  // a little heart monitor, its line jumping
+      b(-0.15, 0, -0.08, 0.15, 0.24, 0.08, sil); b(-0.13, 0.03, 0.08, 0.13, 0.21, 0.084, black);
+      const Y = [0.11, 0.11, 0.18, 0.05, 0.11, 0.11, 0.15, 0.11];
+      for (let i = 0; i < 8; i++) b(-0.12 + i * 0.03, Math.min(Y[i], Y[(i + 1) % 8]), 0.084, -0.09 + i * 0.03, Math.max(Y[i], Y[(i + 1) % 8]) + 0.012, 0.088, green, 9);
+      b(-0.02, 0.24, -0.02, 0.02, 0.27, 0.02, red, 9);
+    } else if (L.id === 215) {                  // a golden thermometer on two rests
+      b(-0.13, 0, -0.03, -0.11, 0.06, 0.03, black); b(0.09, 0, -0.03, 0.11, 0.06, 0.03, black);
+      b(-0.17, 0.06, -0.018, 0.15, 0.096, 0.018, gold, 9); b(0.15, 0.05, -0.028, 0.21, 0.106, 0.028, red, 9); b(-0.1, 0.096, -0.006, 0.12, 0.1, 0.006, red, 9);
+      for (let i = 0; i < 6; i++) b(-0.12 + i * 0.04, 0.096, 0.008, -0.115 + i * 0.04, 0.1, 0.018, black);
+    } else if (L.id === 216) {                  // a giant bottle of pills
+      b(-0.08, 0, -0.08, 0.08, 0.22, 0.08, C('#ff9a3c'), 9); b(-0.085, 0.07, -0.085, 0.085, 0.17, 0.085, white); b(-0.03, 0.09, 0.085, 0.03, 0.15, 0.089, red); b(-0.06, 0.22, -0.06, 0.06, 0.28, 0.06, white);
+      b(0.11, 0, 0.02, 0.17, 0.025, 0.05, red, 9); b(0.17, 0, 0.02, 0.2, 0.025, 0.05, white, 9); b(-0.19, 0, -0.06, -0.13, 0.025, -0.03, cyan, 9);
+    } else if (L.id === 217) {                  // a gold tooth
+      b(-0.09, 0.12, -0.07, 0.09, 0.26, 0.07, gold, 9); b(-0.1, 0.22, -0.08, -0.02, 0.29, 0.08, gold, 9); b(0.02, 0.22, -0.08, 0.1, 0.29, 0.08, gold, 9);
+      b(-0.08, 0.0, -0.05, -0.02, 0.12, 0.05, gold, 9); b(0.02, 0.0, -0.05, 0.08, 0.12, 0.05, gold, 9); b(0.09, 0.2, -0.03, 0.094, 0.25, 0.0, white, 9);
+    } else if (L.id === 218) {                  // a get-well teddy bear with a bandaged paw
+      const fur = C('#c98a4a'), dfur = C('#a66e36');
+      b(-0.09, 0.0, -0.07, 0.09, 0.18, 0.07, fur, 9); b(-0.08, 0.18, -0.07, 0.08, 0.32, 0.07, fur, 9); b(-0.1, 0.3, -0.03, -0.05, 0.36, 0.03, dfur); b(0.05, 0.3, -0.03, 0.1, 0.36, 0.03, dfur);
+      b(-0.04, 0.2, 0.07, 0.04, 0.26, 0.1, C('#e6c89a')); b(-0.05, 0.26, 0.07, -0.03, 0.28, 0.075, black); b(0.03, 0.26, 0.07, 0.05, 0.28, 0.075, black); b(-0.012, 0.24, 0.1, 0.012, 0.26, 0.105, black);
+      b(-0.16, 0.08, -0.03, -0.09, 0.14, 0.03, fur); b(0.09, 0.08, -0.03, 0.16, 0.14, 0.03, white, 9); b(-0.09, 0.0, 0.07, -0.03, 0.06, 0.14, dfur); b(0.03, 0.0, 0.07, 0.09, 0.06, 0.14, dfur);
+      b(-0.03, 0.08, 0.07, 0.03, 0.14, 0.074, red, 9);
+    } else if (L.id === 219) {                  // a crystal heart on a stand
+      b(-0.07, 0, -0.07, 0.07, 0.03, 0.07, black); b(-0.012, 0.03, -0.012, 0.012, 0.08, 0.012, sil);
+      b(-0.03, 0.08, -0.03, 0.03, 0.12, 0.03, pink, 9); b(-0.07, 0.12, -0.035, 0.07, 0.16, 0.035, pink, 9); b(-0.11, 0.16, -0.04, 0.11, 0.26, 0.04, pink, 9); b(-0.11, 0.26, -0.04, -0.01, 0.31, 0.04, pink, 9); b(0.01, 0.26, -0.04, 0.11, 0.31, 0.04, pink, 9);
+      b(-0.08, 0.22, 0.04, -0.04, 0.28, 0.044, white, 9);
+    } else if (L.id === 220) {                  // the surgeon's gold watch on a cushion
+      b(-0.12, 0, -0.1, 0.12, 0.05, 0.1, C('#7a2c35')); b(-0.03, 0.05, -0.1, 0.03, 0.07, 0.1, dgold); b(-0.06, 0.05, -0.06, 0.06, 0.09, 0.06, gold, 9); b(-0.045, 0.09, -0.045, 0.045, 0.095, 0.045, white, 9);
+      b(-0.004, 0.095, -0.035, 0.004, 0.098, 0.0, black); b(0.0, 0.095, -0.004, 0.03, 0.098, 0.004, black); b(0.06, 0.06, -0.012, 0.075, 0.08, 0.012, dgold);
+    } else if (L.id === 221) {                  // the cash box from the front desk, open, with notes and coins
+      b(-0.15, 0, -0.1, 0.15, 0.1, 0.1, C('#8d95a3')); b(-0.15, 0.1, -0.1, 0.15, 0.24, -0.08, C('#8d95a3')); b(-0.13, 0.1, -0.08, 0.0, 0.115, 0.08, C('#6fd08a'), 9); b(0.02, 0.1, -0.08, 0.13, 0.11, 0.0, gold, 9); b(0.03, 0.11, -0.07, 0.1, 0.12, -0.01, gold, 9); b(0.02, 0.1, 0.02, 0.13, 0.11, 0.08, sil, 9);
+      b(-0.02, 0.04, 0.1, 0.02, 0.07, 0.106, black);
+    } else {                                    // the hospital's golden name badge
+      b(-0.1, 0, -0.03, 0.1, 0.03, 0.03, black); b(-0.14, 0.03, -0.01, 0.14, 0.25, 0.01, gold, 9); b(-0.11, 0.17, 0.01, 0.11, 0.22, 0.014, white, 9); b(-0.11, 0.12, 0.01, 0.05, 0.135, 0.014, black); b(-0.11, 0.08, 0.01, 0.09, 0.095, 0.014, black);
+      b(-0.02, 0.185, 0.014, 0.02, 0.205, 0.018, red, 9); b(-0.006, 0.172, 0.014, 0.006, 0.218, 0.018, red, 9); b(-0.03, 0.25, -0.006, 0.03, 0.29, 0.006, sil);
     }
   } else if (L.id >= 199 && L.id <= 210) {      // the school's treasures, each turning slowly on its little desk
     const y0 = 0.8, a = time * (0.5 + (L.id % 3) * 0.12) + L.c, T = TF(x, 0, z, a);
