@@ -190,6 +190,7 @@ void AHeistPawn::BeginPlay()
 		}
 		UE_LOG(LogHeist, Log, TEXT("Test script: %d steps"), Steps.Num());
 	}
+	InitFx();
 	bRunning = true;
 }
 
@@ -234,6 +235,7 @@ void AHeistPawn::Tick(float Dt)
 	UpdateHud();
 	const double T4 = FPlatformTime::Seconds();
 	UpdateSound(Dt);
+	UpdateFx(Dt);
 	TimeVM = (T1 - T0) * 1000.0; TimeMesh = (T2 - T1) * 1000.0; TimeLights = (T3 - T2) * 1000.0; TimeHud = (T4 - T3) * 1000.0;
 }
 
@@ -267,6 +269,15 @@ void AHeistPawn::RunTest(float Dt)
 		if (Step.Cmd == TEXT("js")) { UE_LOG(LogHeist, Log, TEXT("[test %.1f] %s => %s"), Step.At, *Step.Arg.Left(80), *VM->Eval(Step.Arg)); }
 		else if (Step.Cmd == TEXT("shot")) { FScreenshotRequest::RequestScreenshot(Step.Arg, true, false); }
 		else if (Step.Cmd == TEXT("fps")) { UE_LOG(LogHeist, Log, TEXT("[test %.1f] frame time %.2f ms (script %.2f, HUD paint %.2f [%d numbers], all of that %.2f, meshes %.2f, lights %.2f, HUD upload %.2f), %d sounds so far, %d things drawn"), Step.At, Dt * 1000.f, VM->TimeScript, VM->TimePaint, VM->HudOps, TimeVM, TimeMesh, TimeLights, TimeHud, TotalSounds, Frame.Draws.Num()); }
+		else if (Step.Cmd == TEXT("fx"))
+		{
+			int32 Awake = 0;
+			for (const FRagdoll& R : Ragdolls) if (!R.bFrozen) Awake++;
+			FVector Low(0, 0, 1.0e9);
+			for (const FRagdoll& R : Ragdolls) for (UProceduralMeshComponent* Part : R.Parts) if (Part && Part->GetComponentLocation().Z < Low.Z) Low = Part->GetComponentLocation();
+			UE_LOG(LogHeist, Log, TEXT("[test %.1f] fx: %d shots, %d sparks, %d officers fell (%d still moving, lowest piece %.0f cm high), %d wall blocks"), Step.At,
+				FxShots, FxSparks, FxFalls, Awake, Ragdolls.Num() ? Low.Z : 0.0, WallBoxes.Num());
+		}
 		else if (Step.Cmd == TEXT("sound"))
 		{
 			UE_LOG(LogHeist, Log, TEXT("[test %.1f] sound: playing %d, %d sounds so far, loudest sample %.2f, %d bytes waiting to be played"), Step.At,
@@ -289,7 +300,9 @@ void AHeistPawn::RunTest(float Dt)
 void AHeistPawn::UpdateCamera()
 {
 	const FVector Dir = DirUE(Frame.Dir).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
-	SetActorLocationAndRotation(ToUE(Frame.Eye), Dir.Rotation());
+	FRotator Rot = Dir.Rotation();
+	Rot.Pitch += Kick * 0.7f;             // the little jump of a real shot
+	SetActorLocationAndRotation(ToUE(Frame.Eye), Rot);
 }
 
 void AHeistPawn::BuildSection(UProceduralMeshComponent* Comp, const FHeistDraw& Draw, bool bGun)

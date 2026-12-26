@@ -23,6 +23,9 @@ On the title screen, LEFT / RIGHT or the number keys pick a level.
   has a fast C++ version of the game's "make a box" code, so the big levels run smoothly.
 - `Source/NightHeist/HeistPawn.cpp` shows it with Unreal: the 3D picture, your flashlight with
   real shadows, the officers' flashlights, glowing treasure, the night sky and the sounds.
+- `Source/NightHeist/HeistFx.cpp` is the real Unreal shooting: the flash at the gun with real shadows,
+  shell casings, a light on every bullet, sparks that bounce, and officers who tumble over. The bouncing
+  and tumbling is Unreal's own physics.
 - `Tools/make_materials.py` makes the two materials in `Content/Heist`.
 
 ## When the web game gets a new level

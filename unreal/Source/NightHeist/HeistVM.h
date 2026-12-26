@@ -48,6 +48,11 @@ struct FHeistFrame
 	TArray<int32> Deleted;
 	float Time = 0;
 	int32 NumLoot = 0, LootCount = 0, Hp = 0;
+	// real Unreal shooting (see glue.js): things that happened this frame, the bullets in the air, and which map of walls is current
+	struct FEvent { int32 Type = 0; float A[8] = { 0 }; };
+	TArray<FEvent> Events;
+	TArray<FVector4f> Bullets;          // x, up, z, 1 if an officer fired it
+	int32 GridVer = 0;
 };
 
 // Runs the web game's own script (the same one the web page uses) and reports what to draw.
@@ -63,6 +68,7 @@ public:
 	void Blur();
 	FString Eval(const FString& Code);
 	int32 Glows(TArray<float>& Out);          // 7 floats each: x, y, z, radius, r, g, b
+	bool Grid(TArray<uint8>& Out, int32& W, int32& H);      // this floor's walls: 0 free, 1 low furniture, 2 tall
 
 	const uint8* HudPixels() const;           // BGRA, premultiplied alpha
 	int32 HudWidth() const;

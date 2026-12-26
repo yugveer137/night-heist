@@ -653,6 +653,24 @@ bool FHeistVM::Tick(float Dt, FHeistFrame& Out)
 		}
 	}
 
+	Out.Events.Reset(); Out.Bullets.Reset();
+	{
+		const int32 NumEv = (int32)F[117], NumBul = (int32)F[118];
+		Out.GridVer = (int32)F[119];
+		int32 ELen = 0, BLen = 0;
+		const double* E = NumEv > 0 ? TypedData<double>(Ctx, GetProp(Ctx, Impl->UE, "ev"), &ELen) : nullptr;
+		for (int32 k = 0; E && k < NumEv && (k + 1) * 10 <= ELen; k++)
+		{
+			FHeistFrame::FEvent Ev;
+			Ev.Type = (int32)E[k * 10];
+			for (int32 j = 0; j < 8; j++) Ev.A[j] = (float)E[k * 10 + 1 + j];
+			Out.Events.Add(Ev);
+		}
+		const double* B = NumBul > 0 ? TypedData<double>(Ctx, GetProp(Ctx, Impl->UE, "bul"), &BLen) : nullptr;
+		for (int32 k = 0; B && k < NumBul && (k + 1) * 4 <= BLen; k++)
+			Out.Bullets.Add(FVector4f((float)B[k * 4], (float)B[k * 4 + 1], (float)B[k * 4 + 2], (float)B[k * 4 + 3]));
+	}
+
 	// paint the HUD
 	int32 HudLen = 0;
 	const double* HudBuf = TypedData<double>(Ctx, GetProp(Ctx, Impl->UE, "hudBuf"), &HudLen);
@@ -704,6 +722,19 @@ int32 FHeistVM::Glows(TArray<float>& Out)
 	Out.SetNumUninitialized(Count * 7);
 	for (int32 k = 0; k < Count * 7; k++) Out[k] = (float)G[k];
 	return Count;
+}
+
+bool FHeistVM::Grid(TArray<uint8>& Out, int32& W, int32& H)
+{
+	Out.Reset(); W = H = 0;
+	if (!Impl->Ctx || !Impl->UE) return false;
+	W = (int32)GetNum(Impl->Ctx, Impl->UE, "gridW"); H = (int32)GetNum(Impl->Ctx, Impl->UE, "gridH");
+	int32 Len = 0;
+	const double* G = TypedData<double>(Impl->Ctx, GetProp(Impl->Ctx, Impl->UE, "grid"), &Len);
+	if (!G || W <= 0 || H <= 0 || Len < W * H) return false;
+	Out.SetNumUninitialized(W * H);
+	for (int32 k = 0; k < W * H; k++) Out[k] = (uint8)G[k];
+	return true;
 }
 
 const uint8* FHeistVM::HudPixels() const { return Impl->Hud.Pixels.GetData(); }
